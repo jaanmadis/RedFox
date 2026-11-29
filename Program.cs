@@ -1,5 +1,6 @@
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-//using System.Text.Json;
+using Microsoft.Identity.Web;
 using RedFox.Data;
 using RedFox.Services;
 
@@ -19,9 +20,29 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
+builder.Services.AddAuthorization(options => 
+{
+	options.FallbackPolicy = options.DefaultPolicy;
+});
 builder.Services.AddDbContext<RedFoxDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<MessengerImporter>();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("BlueFox", policy =>
+    {
+        policy
+            .WithOrigins("http://localhost:5173")
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 var app = builder.Build();
+
+app.UseCors("BlueFox");
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
@@ -39,7 +60,7 @@ app.MapGet("/hello", () =>
         Message = "Hello from RedFox",
         Time = DateTime.Now,
     };
-});
+}).AllowAnonymous();
 
 app.MapGet("/hello2", async (RedFoxDbContext db) =>
 {
