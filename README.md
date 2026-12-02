@@ -1,0 +1,60 @@
+# Foxx / RedFox API
+
+.NET 10 minimal API using Microsoft.Identity.Web, EF Core 9, and PostgreSQL. Companion frontend: C:\Dev\BlueFox\bluefox. Current scope is single-user; data is shared, with no per-user ownership.
+
+## Local setup
+
+Prerequisites: .NET 10 SDK, Docker/Compose, configured Entra SPA/API registrations, a trusted ASP.NET HTTPS development certificate, and an EF CLI compatible with EF Core 9.
+
+Review docker-compose.yml and configure its local password through ignored local configuration as appropriate. PostgreSQL uses port 5432, database/user redfox, and a persistent named volume. Never delete that volume to troubleshoot startup without explicit authorization.
+
+Provide backend settings through ignored appsettings.Development.json or environment variables:
+
+| Configuration key | Environment variable |
+| --- | --- |
+| AzureAd:Instance | AzureAd__Instance |
+| AzureAd:TenantId | AzureAd__TenantId |
+| AzureAd:ClientId | AzureAd__ClientId |
+| ConnectionStrings:DefaultConnection | ConnectionStrings__DefaultConnection |
+
+Match the connection string to the actual PostgreSQL instance and credentials. Do not commit passwords. The API client ID is distinct from the SPA client ID.
+
+Run from this repository:
+
+```powershell
+docker compose up -d postgres
+dotnet restore
+dotnet build --configuration Release
+dotnet ef database update
+dotnet run --launch-profile https
+```
+
+If dotnet ef is unavailable, install a compatible EF Core 9 tool first. The API does not automatically apply migrations. Review pending migrations before applying them to an existing database.
+
+HTTPS listens on https://localhost:7274; HTTP on http://localhost:5023 redirects to HTTPS. Frontend calls must use HTTPS directly. If needed, run `dotnet dev-certs https --trust` interactively under your normal Windows account. Run the API under the account owning its certificate.
+
+Start BlueFox separately. CORS currently permits http://localhost:5173 only.
+
+## Endpoints and limitations
+
+| Endpoint | Access | Behavior |
+| --- | --- | --- |
+| GET /hello | Anonymous | Greeting and time |
+| GET /hello2 | Authenticated | Latest two messages across the shared table |
+| POST /upload | Authenticated | Imports the first multipart file |
+
+Imports append messages without deduplication or ownership. Conversation metadata is not persisted. DTO property names define the supported input; case-insensitive matching does not translate snake_case. Validate a representative synthetic export before supporting another format. Explicit delegated-scope enforcement remains planned work.
+
+## Azure runbook
+
+The GitHub workflow builds/publishes .NET 10 and deploys to App Service redfox-api on main pushes or manual dispatch. Do not push main as a harmless backup: it triggers deployment.
+
+Before an authorized release:
+
+1. Verify hosting runtime, deployed HTTPS endpoint, workflow credentials/OIDC, and required settings listed above. Keep production connection credentials in hosting configuration.
+2. Verify PostgreSQL network access/TLS and a controlled migration procedure with backup/recovery. The current workflow does not apply migrations.
+3. Configure CORS for the exact deployed frontend origin. Source currently permits localhost only; environment-based origins remain planned.
+4. Verify Entra tenant/audience, API delegated permission/consent, and exact SPA redirect URLs. Restrict access to the intended account while data remains shared, and test that restriction. The Azure account restriction is not yet verified.
+5. Run docs/VERIFICATION.md against deployed URLs, inspect sanitized logs, and record deployed commits. Review rollback options; application rollback does not reverse database schema changes automatically.
+
+Azure operation is not established by the presence of workflow files. See docs/ROADMAP.md for remaining work.

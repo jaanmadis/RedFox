@@ -5,6 +5,9 @@
 bin/
 obj/
 
+# Test Data
+Data/
+
 # User-specific files
 *.user
 *.suo

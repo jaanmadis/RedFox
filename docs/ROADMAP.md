@@ -1,0 +1,29 @@
+# Foxx roadmap
+
+## Baseline
+
+RedFox: .NET 10, Microsoft.Identity.Web, EF Core 9, PostgreSQL 16. BlueFox: React/Vite/MSAL. Local sign-in, direct HTTPS authenticated retrieval, and upload are user-confirmed. Azure workflows exist; deployed operation is unverified.
+
+## 1. Reliable single-user foundation
+
+Maintain project instructions and repeatable setup/verification. Consolidate duplicate CORS, configure HTTPS/origins explicitly, enforce the delegated API scope, centralize authenticated frontend requests, improve token/API error recovery, remove full authentication-result logging, and verify import fidelity using synthetic fixtures. Add focused tests and CI checks.
+
+Acceptance: a fresh setup follows the runbooks and passes local verification with recorded evidence.
+
+## 2. Azure operation: immediate deployment priority
+
+Replace hardcoded API/identity configuration with environment configuration. Verify real registrations, consent, redirect URLs, intended-account restriction, hosting runtime/settings, PostgreSQL access, controlled migrations, build reproducibility, smoke checks, and rollback procedure.
+
+Acceptance: deployed sign-in, authenticated upload/retrieval, persistence, and unintended-account rejection pass with recorded deployed commits.
+
+## 3. Import and reader usability
+
+Define supported exports, improve validation/errors and repeat-import behavior, persist conversation metadata, then add browsing and search.
+
+## 4. AI exploration
+
+Add analysis with source references and explicit data/cost handling after the foundation works reliably.
+
+## Deferred: multi-user ownership
+
+Before enabling multiple users, derive stable ownership from validated Entra tenant/object claims, model owned conversations/messages, enforce reads and writes, review migration of ownerless data, and add two-user isolation tests. Never assign existing data automatically to the next person who signs in. This is deferred work, not current scope.
