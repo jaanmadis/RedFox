@@ -18,7 +18,13 @@ The API built and started under its HTTPS profile during this chat. The user con
 
 ## Checks to implement
 
-- Wrong-audience, wrong-issuer, expired, and invalid tokens rejected. Valid tokens lacking required delegated scope receive 403 once explicit scope policy is implemented.
+### Hello2 policy regression checks
+
+Run `dotnet run --project tests/AuthorizationChecks/AuthorizationChecks.csproj`. This dependency-free executable exercises the ASP.NET authorization service with synthetic principals: approved owner/client/scope, missing/wrong claims, unauthenticated identities, v1/v2 client claims, mapped claims, and fail-closed configuration. These are policy checks, not real JWT signature validation or browser acceptance.
+
+After restarting the API, verify no/invalid token returns 401 on /hello2. Sign in to BlueFox as the configured owner and confirm Hello2 returns 200. A validated token for another user/client or without the required scope must return 403. Do not weaken issuer/audience checks to manufacture those cases. Real-token and Azure rechecks are pending until performed.
+
+- Wrong-audience, wrong-issuer, expired, and invalid tokens rejected. Hello2 now enforces the delegated scope; /upload still needs a corresponding policy if that scope restriction is desired there.
 - Visible frontend handling of API errors and interaction-required token recovery.
 - PostgreSQL-backed import/migration regression tests, supported-format and malformed-input checks, and CI gates.
 - Multi-user ownership tests are deferred; do not represent shared storage as isolated.

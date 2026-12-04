@@ -40,10 +40,16 @@ Start BlueFox separately. CORS currently permits http://localhost:5173 only.
 | Endpoint | Access | Behavior |
 | --- | --- | --- |
 | GET /hello | Anonymous | Greeting and time |
-| GET /hello2 | Authenticated | Latest two messages across the shared table |
+| GET /hello2 | Configured owner through BlueFox, with access_as_user scope | Latest two messages across the shared table |
 | POST /upload | Authenticated | Imports the first multipart file |
 
-Imports append messages without deduplication or ownership. Conversation metadata is not persisted. DTO property names define the supported input; case-insensitive matching does not translate snake_case. Validate a representative synthetic export before supporting another format. Explicit delegated-scope enforcement remains planned work.
+Imports append messages without deduplication or ownership. Conversation metadata is not persisted. DTO property names define the supported input; case-insensitive matching does not translate snake_case. Validate a representative synthetic export before supporting another format.
+
+### Hello2 authorization
+
+The BlueFoxOwner policy supplements normal JWT validation for /hello2 only. It requires the configured AzureAd:TenantId, BlueFoxAccess:UserObjectId, BlueFoxAccess:ClientId, and the exact delegated access_as_user scope. It accepts azp for v2 tokens and appid for v1 tokens. Missing or invalid configuration denies access. IDs are public identifiers, not secrets. Environment overrides are BlueFoxAccess__UserObjectId and BlueFoxAccess__ClientId; verify these and AzureAd__TenantId in Azure before release.
+
+No/invalid bearer token yields 401; an authenticated caller failing the policy yields 403. The API still has a public network address: a copied valid bearer token can be replayed outside BlueFox. /upload retains its previous authenticated-user requirement and is not covered by this new policy.
 
 ## Azure runbook
 

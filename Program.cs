@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Identity.Web;
 using RedFox.Data;
 using RedFox.Services;
+using RedFox.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,13 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddMi
 builder.Services.AddAuthorization(options => 
 {
 	options.FallbackPolicy = options.DefaultPolicy;
+    options.AddPolicy(BlueFoxAccess.Policy, policy => policy
+        .RequireAuthenticatedUser()
+        .RequireAssertion(context => BlueFoxAccess.IsAllowed(
+            context.User,
+            builder.Configuration["AzureAd:TenantId"],
+            builder.Configuration["BlueFoxAccess:UserObjectId"],
+            builder.Configuration["BlueFoxAccess:ClientId"])));
 });
 builder.Services.AddDbContext<RedFoxDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<MessengerImporter>();
@@ -70,7 +78,7 @@ app.MapGet("/hello2", async (RedFoxDbContext db) =>
         .ToListAsync();
 
     return Results.Ok(messages);
-});
+}).RequireAuthorization(BlueFoxAccess.Policy);
 
 app.MapPost("/upload", async (HttpRequest request, MessengerImporter importer) =>
 {
