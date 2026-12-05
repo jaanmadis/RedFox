@@ -30,6 +30,7 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddDbContext<RedFoxDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<MessengerImporter>();
+builder.Services.AddScoped<MessageReader>();
 
 var app = builder.Build();
 
@@ -63,6 +64,9 @@ app.MapGet("/hello2", async (RedFoxDbContext db) =>
 
     return Results.Ok(messages);
 }).RequireAuthorization(BlueFoxAccess.Policy);
+
+app.MapGet("/messages", MessageReader.Handle)
+    .RequireAuthorization(BlueFoxAccess.Policy);
 
 app.MapPost("/upload", async (HttpRequest request, MessengerImporter importer) =>
 {

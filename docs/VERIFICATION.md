@@ -1,5 +1,20 @@
 # Verification process
 
+## Messages API checks
+
+See MESSAGES.md for the request/response contract and rollout. Run:
+
+```powershell
+dotnet run --project tests/MessageChecks/MessageChecks.csproj --configuration Release
+dotnet run --project tests/AuthorizationChecks/AuthorizationChecks.csproj
+```
+
+Message checks cover offset normalization, date-boundary inclusion/exclusion, page limits, stable duplicate-timestamp pagination, unbounded ranges, cursor protection/filter binding, empty results, HTTP 400 validation, model index, and Npgsql SQL translation. The executable optionally runs PostgreSQL execution checks when REDFOX_TEST_POSTGRES contains a test connection string. It uses a transaction-local temporary Messages table and rolls back; never put that connection string in committed files or logs. Without it, database execution is explicitly skipped.
+
+Implementation verification: 31 message checks and existing authorization/CORS checks passed. PostgreSQL execution and authenticated browser/Azure retrieval were not run. Docker was unavailable. The migration was generated but not applied. Existing dependency vulnerability/feed warnings remain outside this feature's scope.
+
+After rollout, verify /messages rejects unauthenticated calls with 401, accepts the configured owner through BlueFox with the required scope, and denies other authenticated identities with 403. Verify a known synthetic time range across multiple pages with no duplicates, and invalid input returning 400. Restart the API to load the endpoint; the old running process does not pick up a normal build.
+
 For each session record environment, commit, date, action/command, expected result, actual result, and outstanding issues. Use synthetic fixtures; never save bearer tokens or private messages as evidence.
 
 ## Existing evidence

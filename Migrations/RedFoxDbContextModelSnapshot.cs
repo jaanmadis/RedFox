@@ -54,6 +54,8 @@ namespace RedFox.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Timestamp", "Id");
+
                     b.ToTable("Messages");
                 });
 #pragma warning restore 612, 618

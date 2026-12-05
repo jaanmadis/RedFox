@@ -10,4 +10,9 @@ public class RedFoxDbContext : DbContext
     }
 
     public DbSet<Message> Messages => Set<Message>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Message>().HasIndex(m => new { m.Timestamp, m.Id });
+    }
 }

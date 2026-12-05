@@ -41,11 +41,14 @@ Start BlueFox separately. CORS permits http://localhost:5173 and https://agreeab
 | --- | --- | --- |
 | GET /hello | Anonymous | Greeting and time |
 | GET /hello2 | Configured owner through BlueFox, with access_as_user scope | Latest two messages across the shared table |
+| GET /messages | Same BlueFoxOwner policy as /hello2 | Date-filtered, cursor-paginated messages |
 | POST /upload | Authenticated | Imports the first multipart file |
 
 Imports append messages without deduplication or ownership. Conversation metadata is not persisted. DTO property names define the supported input; case-insensitive matching does not translate snake_case. Validate a representative synthetic export before supporting another format.
 
 ### Hello2 authorization
+
+The same policy also protects GET /messages.
 
 The BlueFoxOwner policy supplements normal JWT validation for /hello2 only. It requires the configured AzureAd:TenantId, BlueFoxAccess:UserObjectId, BlueFoxAccess:ClientId, and the exact delegated access_as_user scope. It accepts azp for v2 tokens and appid for v1 tokens. Missing or invalid configuration denies access. IDs are public identifiers, not secrets. Environment overrides are BlueFoxAccess__UserObjectId and BlueFoxAccess__ClientId; verify these and AzureAd__TenantId in Azure before release.
 
