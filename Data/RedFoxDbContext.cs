@@ -10,6 +10,7 @@ public class RedFoxDbContext : DbContext
     }
 
     public DbSet<Message> Messages => Set<Message>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

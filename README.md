@@ -37,6 +37,8 @@ Start BlueFox separately. CORS permits http://localhost:5173 and https://agreeab
 
 ## Endpoints and limitations
 
+The Conversations model defines an integer identity Id and required UTC StartedAt/EndedAt timestamps. Apply the AddConversations migration through the existing database migration procedure to create the table. No grouping or message relationship is implemented yet. Remember that local RedFox and Azure currently use the same cloud database; database update changes that shared database.
+
 | Endpoint | Access | Behavior |
 | --- | --- | --- |
 | GET /hello | Anonymous | Greeting and time |
