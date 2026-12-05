@@ -32,3 +32,7 @@ After restarting the API, verify no/invalid token returns 401 on /hello2. Sign i
 ## Azure acceptance
 
 Repeat sign-in, upload, retrieval, persistence, and sign-out using deployed URLs. Verify the bundle calls the deployed API, exact-origin CORS, deployed redirect bridge registration, delegated authorization, database connectivity, and sanitized server logs. Confirm an unintended account is denied under the chosen single-user access restriction. Record frontend/backend deployed commits. These checks remain pending.
+
+## CORS regression checks
+
+The AuthorizationChecks executable also verifies preflight evaluation and response headers for local and deployed BlueFox with the Authorization header, and rejects unrelated/lookalike origins. After RedFox deployment, verify OPTIONS includes Access-Control-Allow-Origin matching BlueFox, followed by the authenticated GET. CORS does not replace Hello2 authorization.

@@ -54,3 +54,31 @@ if (BlueFoxAccess.IsAllowed(principal, tenant, null, client)
     || BlueFoxAccess.IsAllowed(principal, tenant, owner, null))
     throw new Exception("Missing configuration must deny access");
 Console.WriteLine($"{count} policy checks passed; missing configuration also denied.");
+
+var corsBuilder = new Microsoft.AspNetCore.Cors.Infrastructure.CorsPolicyBuilder();
+BlueFoxCors.Configure(corsBuilder);
+var corsPolicy = corsBuilder.Build();
+var cors = new Microsoft.AspNetCore.Cors.Infrastructure.CorsService(
+    Microsoft.Extensions.Options.Options.Create(new Microsoft.AspNetCore.Cors.Infrastructure.CorsOptions()),
+    Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+foreach (var (origin, allowed) in new[]
+{
+    ("http://localhost:5173", true),
+    ("https://agreeable-tree-0c916ce1e.4.azurestaticapps.net", true),
+    ("https://untrusted.example", false),
+    ("https://agreeable-tree-0c916ce1e.4.azurestaticapps.net.untrusted.example", false)
+})
+{
+    var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+    http.Request.Method = "OPTIONS";
+    http.Request.Headers.Origin = origin;
+    http.Request.Headers.AccessControlRequestMethod = "GET";
+    http.Request.Headers.AccessControlRequestHeaders = "authorization";
+    var result = cors.EvaluatePolicy(http, corsPolicy);
+    cors.ApplyResult(result, http.Response);
+    if (result.IsOriginAllowed != allowed
+        || (allowed && (http.Response.Headers.AccessControlAllowOrigin != origin
+            || !result.AllowedHeaders.Contains("authorization"))))
+        throw new Exception($"CORS preflight failed: {origin}");
+    Console.WriteLine($"PASS CORS {origin}: allowed={allowed}");
+}

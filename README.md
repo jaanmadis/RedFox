@@ -33,7 +33,7 @@ If dotnet ef is unavailable, install a compatible EF Core 9 tool first. The API 
 
 HTTPS listens on https://localhost:7274; HTTP on http://localhost:5023 redirects to HTTPS. Frontend calls must use HTTPS directly. If needed, run `dotnet dev-certs https --trust` interactively under your normal Windows account. Run the API under the account owning its certificate.
 
-Start BlueFox separately. CORS currently permits http://localhost:5173 only.
+Start BlueFox separately. CORS permits http://localhost:5173 and https://agreeable-tree-0c916ce1e.4.azurestaticapps.net through one named policy, before authentication. Actual API authorization remains required.
 
 ## Endpoints and limitations
 
@@ -59,7 +59,7 @@ Before an authorized release:
 
 1. Verify hosting runtime, deployed HTTPS endpoint, workflow credentials/OIDC, and required settings listed above. Keep production connection credentials in hosting configuration.
 2. Verify PostgreSQL network access/TLS and a controlled migration procedure with backup/recovery. The current workflow does not apply migrations.
-3. Configure CORS for the exact deployed frontend origin. Source currently permits localhost only; environment-based origins remain planned.
+3. Configure CORS for the exact deployed frontend origin. Source permits local BlueFox and the exact current production origin; environment-based origins remain planned. Redeploy RedFox to apply changes.
 4. Verify Entra tenant/audience, API delegated permission/consent, and exact SPA redirect URLs. Restrict access to the intended account while data remains shared, and test that restriction. The Azure account restriction is not yet verified.
 5. Run docs/VERIFICATION.md against deployed URLs, inspect sanitized logs, and record deployed commits. Review rollback options; application rollback does not reverse database schema changes automatically.
 

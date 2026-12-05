@@ -29,3 +29,5 @@ Add analysis with source references and explicit data/cost handling after the fo
 ## Deferred: multi-user ownership
 
 Before enabling multiple users, derive stable ownership from validated Entra tenant/object claims, model owned conversations/messages, enforce reads and writes, review migration of ownerless data, and add two-user isolation tests. Never assign existing data automatically to the next person who signs in. This is deferred work, not current scope.
+
+CORS consolidation is implemented: one policy permits local BlueFox and its exact deployed origin. Azure browser acceptance after redeployment remains pending.

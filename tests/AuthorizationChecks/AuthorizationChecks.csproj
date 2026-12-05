@@ -8,5 +8,6 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Compile Include="../../Security/BlueFoxAccess.cs" Link="BlueFoxAccess.cs" />
+    <Compile Include="../../Security/BlueFoxCors.cs" Link="BlueFoxCors.cs" />
   </ItemGroup>
 </Project>

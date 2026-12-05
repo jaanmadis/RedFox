@@ -13,12 +13,7 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddCors(options =>
 {
-    options.AddDefaultPolicy(policy =>
-    {
-        policy.WithOrigins("http://localhost:5173")
-              .AllowAnyHeader()
-              .AllowAnyMethod();
-    });
+    options.AddPolicy(BlueFoxCors.Policy, BlueFoxCors.Configure);
 });
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddMicrosoftIdentityWebApi(builder.Configuration.GetSection("AzureAd"));
@@ -35,20 +30,10 @@ builder.Services.AddAuthorization(options =>
 });
 builder.Services.AddDbContext<RedFoxDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<MessengerImporter>();
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("BlueFox", policy =>
-    {
-        policy
-            .WithOrigins("http://localhost:5173")
-            .AllowAnyHeader()
-            .AllowAnyMethod();
-    });
-});
 
 var app = builder.Build();
 
-app.UseCors("BlueFox");
+app.UseCors(BlueFoxCors.Policy);
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -58,7 +43,6 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseCors();
 app.UseHttpsRedirection();
 
 app.MapGet("/hello", () =>
