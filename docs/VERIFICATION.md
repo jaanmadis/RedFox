@@ -39,7 +39,7 @@ Run `dotnet run --project tests/AuthorizationChecks/AuthorizationChecks.csproj`.
 
 After restarting the API, verify no/invalid token returns 401 on /hello2. Sign in to BlueFox as the configured owner and confirm Hello2 returns 200. A validated token for another user/client or without the required scope must return 403. Do not weaken issuer/audience checks to manufacture those cases. Real-token and Azure rechecks are pending until performed.
 
-- Wrong-audience, wrong-issuer, expired, and invalid tokens rejected. Hello2 now enforces the delegated scope; /upload still needs a corresponding policy if that scope restriction is desired there.
+- Wrong-audience, wrong-issuer, expired, and invalid tokens rejected. Hello2, messages, and upload enforce the same owner/client/delegated-scope policy.
 - Visible frontend handling of API errors and interaction-required token recovery.
 - PostgreSQL-backed import/migration regression tests, supported-format and malformed-input checks, and CI gates.
 - Multi-user ownership tests are deferred; do not represent shared storage as isolated.
@@ -51,3 +51,7 @@ Repeat sign-in, upload, retrieval, persistence, and sign-out using deployed URLs
 ## CORS regression checks
 
 The AuthorizationChecks executable also verifies preflight evaluation and response headers for local and deployed BlueFox with the Authorization header, and rejects unrelated/lookalike origins. After RedFox deployment, verify OPTIONS includes Access-Control-Allow-Origin matching BlueFox, followed by the authenticated GET. CORS does not replace Hello2 authorization.
+
+## Upload authorization
+
+POST /upload now explicitly requires BlueFoxOwner, matching GET /messages. Existing AuthorizationChecks exercise allowed owner/client/scope and missing/wrong claims. After restart/deployment, verify no/invalid token returns 401; validated tokens failing user/client/scope return 403; the configured user through BlueFox can upload. Do not run a successful upload against the shared database without intended test data. Repeated payloads still create duplicates; deduplication is unchanged. Real-token upload acceptance after this change is pending.

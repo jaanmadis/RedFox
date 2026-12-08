@@ -85,6 +85,6 @@ app.MapPost("/upload", async (HttpRequest request, MessengerImporter importer) =
         Imported = imported,
         Time = DateTime.Now,
     });
-});
+}).RequireAuthorization(BlueFoxAccess.Policy);
 
 app.Run();

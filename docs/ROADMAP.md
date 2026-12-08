@@ -6,7 +6,7 @@ A basic Conversations model and AddConversations migration define only Id, Start
 
 GET /messages now provides authorized UTC date-range filtering and bounded keyset pagination, with a composite-index migration and regression checks. See MESSAGES.md. Migration application, live database/browser acceptance, and BlueFox reader UI remain pending.
 
-Hello2 now has an explicit owner, client, and delegated-scope policy. Real-token browser acceptance must be repeated after restart. Upload retains its existing authenticated-user policy.
+Hello2 now has an explicit owner, client, and delegated-scope policy. Real-token browser acceptance must be repeated after restart. Upload now uses the same owner/client/scope policy as /messages.
 
 RedFox: .NET 10, Microsoft.Identity.Web, EF Core 9, PostgreSQL 16. BlueFox: React/Vite/MSAL. Local sign-in, direct HTTPS authenticated retrieval, and upload are user-confirmed. Azure workflows exist; deployed operation is unverified.
 

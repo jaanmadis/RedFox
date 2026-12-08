@@ -44,17 +44,17 @@ The Conversations model defines an integer identity Id and required UTC StartedA
 | GET /hello | Anonymous | Greeting and time |
 | GET /hello2 | Configured owner through BlueFox, with access_as_user scope | Latest two messages across the shared table |
 | GET /messages | Same BlueFoxOwner policy as /hello2 | Date-filtered, cursor-paginated messages |
-| POST /upload | Authenticated | Imports the first multipart file |
+| POST /upload | Same BlueFoxOwner policy as /messages | Imports the first multipart file |
 
 Imports append messages without deduplication or ownership. Conversation metadata is not persisted. DTO property names define the supported input; case-insensitive matching does not translate snake_case. Validate a representative synthetic export before supporting another format.
 
-### Hello2 authorization
+### Private endpoint authorization
 
-The same policy also protects GET /messages.
+GET /hello2, GET /messages, and POST /upload all require the BlueFoxOwner policy.
 
-The BlueFoxOwner policy supplements normal JWT validation for /hello2 only. It requires the configured AzureAd:TenantId, BlueFoxAccess:UserObjectId, BlueFoxAccess:ClientId, and the exact delegated access_as_user scope. It accepts azp for v2 tokens and appid for v1 tokens. Missing or invalid configuration denies access. IDs are public identifiers, not secrets. Environment overrides are BlueFoxAccess__UserObjectId and BlueFoxAccess__ClientId; verify these and AzureAd__TenantId in Azure before release.
+The BlueFoxOwner policy supplements normal JWT validation for these private endpoints. It requires the configured AzureAd:TenantId, BlueFoxAccess:UserObjectId, BlueFoxAccess:ClientId, and the exact delegated access_as_user scope. It accepts azp for v2 tokens and appid for v1 tokens. Missing or invalid configuration denies access. IDs are public identifiers, not secrets. Environment overrides are BlueFoxAccess__UserObjectId and BlueFoxAccess__ClientId; verify these and AzureAd__TenantId in Azure before release.
 
-No/invalid bearer token yields 401; an authenticated caller failing the policy yields 403. The API still has a public network address: a copied valid bearer token can be replayed outside BlueFox. /upload retains its previous authenticated-user requirement and is not covered by this new policy.
+No/invalid bearer token yields 401; an authenticated caller failing the policy yields 403. The API still has a public network address: a copied valid bearer token can be replayed outside BlueFox. Upload authorization is checked before the file is read or imported.
 
 ## Azure runbook
 
