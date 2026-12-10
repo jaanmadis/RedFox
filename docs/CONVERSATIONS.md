@@ -1,6 +1,12 @@
 # Conversation assignment
 
-`POST /conversations/assign` explicitly groups unassigned messages. No request body or parameters are required. It requires the same validated bearer token and BlueFoxOwner policy as /messages and /upload. There is no automatic grouping during upload and no BlueFox button yet.
+## Conversation list
+
+GET /conversations returns all summaries as a JSON array, ordered by StartedAt ascending then Id ascending. Each item contains id, startedAt, endedAt (UTC), and messageCount. No pagination, cursor, or page-size parameter is used. Empty results return []. Counts are computed in PostgreSQL in the same query; zero-message conversations are included and unassigned messages are excluded. No stored count or new migration is needed. This read endpoint requires the same BlueFoxOwner policy as assignment.
+
+BlueFox's Load conversations button displays the full list with browser-local start/end times and message counts. An already requested list refreshes after successful assignment. The table does not yet open individual conversations.
+
+`POST /conversations/assign` explicitly groups unassigned messages. No request body or parameters are required. It requires the same validated bearer token and BlueFoxOwner policy as /messages and /upload. There is no automatic grouping during upload; BlueFox has an explicit Assign conversations button.
 
 Response (HTTP 200):
 

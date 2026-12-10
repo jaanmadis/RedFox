@@ -2,6 +2,8 @@
 
 ## Conversation assignment
 
+ConversationChecks also tests list ordering with equal start times, accurate/zero message counts, exclusion of unassigned messages, preserved timestamps, empty results, and Npgsql translation without LIMIT. Optional PostgreSQL execution verifies actual summary counts. After deployment, verify GET /conversations returns 401 without a token and all summaries as an oldest-first array for an approved caller. Live SQL/browser acceptance for this read endpoint remains pending; no shared database writes were performed for it.
+
 Run `dotnet run --project tests/ConversationChecks/ConversationChecks.csproj --configuration Release`. Pure checks cover one-hour boundaries, long chains, equal timestamps, append/prepend/fill, ambiguous bridges, preservation of IDs, and repeat runs. See CONVERSATIONS.md for opt-in PostgreSQL checks in a designated test database. No migration or assignment was run against shared history during implementation. After rollout, verify POST /conversations/assign gives 401 without a valid token, 403 for a disallowed authenticated identity, and counts for an approved request. A successful request mutates shared data; use it only when ready to persist grouping.
 
 ## Messages API checks

@@ -2,6 +2,8 @@
 
 ## Baseline
 
+GET /conversations and the BlueFox conversation list now return/display all summaries oldest first with UTC-to-local display and database-calculated message counts. No pagination or new migration is introduced. Browser acceptance after deployment is pending.
+
 Conversation assignment is implemented via POST /conversations/assign with the one-hour gap rule, existing-conversation reuse, and conservative bridge handling. The nullable message relationship/migration and regression checks are included. Migration application, live execution, and any BlueFox conversation UI remain separate steps; see CONVERSATIONS.md.
 
 Text import fingerprint deduplication, validation, and response counts are implemented. The backfill/unique-index migration and opt-in PostgreSQL integration checks remain pending execution. See IMPORTS.md.

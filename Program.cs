@@ -69,6 +69,9 @@ app.MapGet("/hello2", async (RedFoxDbContext db) =>
 app.MapGet("/messages", MessageReader.Handle)
     .RequireAuthorization(BlueFoxAccess.Policy);
 
+app.MapGet("/conversations", ConversationReader.Handle)
+    .RequireAuthorization(BlueFoxAccess.Policy);
+
 app.MapPost("/conversations/assign", async (ConversationAssigner assigner, CancellationToken cancellationToken) =>
 {
     try

@@ -36,6 +36,24 @@ Check(ConversationPlanner.Plan(rerunInput).Groups.Count == 0, "planner repeat ru
 Check(Plan(M(1, 0, 10), M(2, 10), M(3, 200), M(4, 210, 10)).Groups.All(g => g.ExistingConversationId == 10), "disconnected pieces preserve existing identity");
 Check(Plan(M(3, 0, 20), M(2, 0), M(1, 0, 10)).MessagesLeftUnassigned == 1, "same-timestamp anchors still detect ambiguity");
 
+var summaries = ConversationReader.Query(new[] {
+    new Conversation { Id = 3, StartedAt = time.AddHours(1), EndedAt = time.AddHours(2) },
+    new Conversation { Id = 2, StartedAt = time, EndedAt = time.AddMinutes(30) },
+    new Conversation { Id = 1, StartedAt = time, EndedAt = time }
+}.AsQueryable(), new[] {
+    new Message { Id = 1, ConversationId = 2 }, new Message { Id = 2, ConversationId = 2 },
+    new Message { Id = 3, ConversationId = 3 }, new Message { Id = 4 }
+}.AsQueryable()).ToArray();
+Check(summaries.Select(c => c.Id).SequenceEqual(new[] { 1, 2, 3 }), "summaries oldest first with ID tie-break");
+Check(summaries.Select(c => c.MessageCount).SequenceEqual(new[] { 0, 2, 1 }), "counts exclude unassigned and include empty conversations");
+Check(summaries[1].StartedAt == time && summaries[1].EndedAt == time.AddMinutes(30), "summary timestamps preserved");
+Check(!ConversationReader.Query(Array.Empty<Conversation>().AsQueryable(), Array.Empty<Message>().AsQueryable()).Any(), "empty summary list");
+using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbContext>().UseNpgsql("Host=localhost;Database=unused;Username=unused").Options))
+{
+    var sql = ConversationReader.Query(sqlDb.Conversations, sqlDb.Messages).ToQueryString();
+    Check(sql.Contains("count(*)") && sql.Contains("ORDER BY") && !sql.Contains("LIMIT"), "PostgreSQL translates counts and ordering without pagination");
+}
+
 var connection = Environment.GetEnvironmentVariable("REDFOX_TEST_POSTGRES");
 if (string.IsNullOrWhiteSpace(connection)) Console.WriteLine("SKIP PostgreSQL assignment checks: set REDFOX_TEST_POSTGRES to a designated test database.");
 else
@@ -65,6 +83,11 @@ else
         await using (var db = Context())
             Check(await new ConversationAssigner(db).AssignAsync() == new AssignmentResult(0, 0, 0), "database repeat no-op");
         int firstId, lastId;
+        await using (var db = Context())
+        {
+            var actual = await ConversationReader.Query(db.Conversations, db.Messages).ToListAsync();
+            Check(actual.Count == 2 && actual[0].MessageCount == 2 && actual[1].MessageCount == 1, "database conversation summaries and counts");
+        }
         await using (var db = Context())
         {
             firstId = (await db.Messages.SingleAsync(m => m.Id == 1)).ConversationId!.Value;
