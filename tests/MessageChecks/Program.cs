@@ -83,7 +83,8 @@ if (!string.IsNullOrEmpty(connection))
         CREATE TEMPORARY TABLE "Messages" (
           "Id" integer PRIMARY KEY, "Timestamp" timestamptz NOT NULL,
           "SenderName" text NOT NULL, "Text" text NOT NULL,
-          "Type" text NOT NULL, "IsUnsent" boolean NOT NULL, "ReactionsJson" text NOT NULL
+          "Type" text NOT NULL, "IsUnsent" boolean NOT NULL, "ReactionsJson" text NOT NULL,
+          "Fingerprint" varchar(64) NOT NULL
         ) ON COMMIT DROP;
         CREATE INDEX ON "Messages" ("Timestamp", "Id");
         """);

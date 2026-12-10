@@ -2,6 +2,8 @@
 
 ## Baseline
 
+Text import fingerprint deduplication, validation, and response counts are implemented. The backfill/unique-index migration and opt-in PostgreSQL integration checks remain pending execution. See IMPORTS.md.
+
 A basic Conversations model and AddConversations migration define only Id, StartedAt, and EndedAt (UTC). The migration is not automatically applied. Message assignments, grouping, labels, and conversation endpoints are future work.
 
 GET /messages now provides authorized UTC date-range filtering and bounded keyset pagination, with a composite-index migration and regression checks. See MESSAGES.md. Migration application, live database/browser acceptance, and BlueFox reader UI remain pending.

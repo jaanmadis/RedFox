@@ -68,23 +68,35 @@ app.MapGet("/hello2", async (RedFoxDbContext db) =>
 app.MapGet("/messages", MessageReader.Handle)
     .RequireAuthorization(BlueFoxAccess.Policy);
 
-app.MapPost("/upload", async (HttpRequest request, MessengerImporter importer) =>
+app.MapPost("/upload", async (HttpRequest request, MessengerImporter importer, CancellationToken cancellationToken) =>
 {
-    var form = await request.ReadFormAsync();
-    var file = form.Files.FirstOrDefault();
-
-    if (file == null)
+    try
     {
-        return Results.BadRequest("No file uploaded.");
+        if (!request.HasFormContentType)
+            return Results.BadRequest("Expected a multipart form containing a JSON file.");
+        var form = await request.ReadFormAsync(cancellationToken);
+        var file = form.Files.FirstOrDefault();
+
+        if (file == null)
+        {
+            return Results.BadRequest("No file uploaded.");
+        }
+
+        await using var stream = file.OpenReadStream();
+        var result = await importer.ImportAsync(stream, cancellationToken);
+
+        return Results.Ok(new
+        {
+            result.Imported,
+            result.DuplicatesSkipped,
+            result.NonTextSkipped,
+            Time = DateTime.Now,
+        });
     }
-
-    var imported = await importer.ImportAsync(file.OpenReadStream());
-
-    return Results.Ok(new
+    catch (InvalidDataException ex)
     {
-        Imported = imported,
-        Time = DateTime.Now,
-    });
+        return Results.Problem(statusCode: 400, title: "Invalid upload", detail: ex.Message);
+    }
 }).RequireAuthorization(BlueFoxAccess.Policy);
 
 app.Run();

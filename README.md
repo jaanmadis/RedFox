@@ -46,7 +46,7 @@ The Conversations model defines an integer identity Id and required UTC StartedA
 | GET /messages | Same BlueFoxOwner policy as /hello2 | Date-filtered, cursor-paginated messages |
 | POST /upload | Same BlueFoxOwner policy as /messages | Imports the first multipart file |
 
-Imports append messages without deduplication or ownership. Conversation metadata is not persisted. DTO property names define the supported input; case-insensitive matching does not translate snake_case. Validate a representative synthetic export before supporting another format.
+Imports deduplicate text messages using a unique SHA-256 fingerprint of exact sender, Unix-millisecond timestamp, and text. Blank/non-text entries are skipped; captions in text are retained. See docs/IMPORTS.md for validation, counts, and migration rollout. Per-user ownership remains unimplemented. Conversation metadata is not persisted. DTO property names define the supported input; case-insensitive matching does not translate snake_case. Validate a representative synthetic export before supporting another format.
 
 ### Private endpoint authorization
 

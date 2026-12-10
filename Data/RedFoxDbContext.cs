@@ -15,5 +15,7 @@ public class RedFoxDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Message>().HasIndex(m => new { m.Timestamp, m.Id });
+        modelBuilder.Entity<Message>().Property(m => m.Fingerprint).HasMaxLength(64);
+        modelBuilder.Entity<Message>().HasIndex(m => m.Fingerprint).IsUnique();
     }
 }

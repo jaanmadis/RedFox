@@ -3,6 +3,7 @@ namespace RedFox.Models;
 public class Message
 {
     public int Id { get; set; }
+    public string Fingerprint { get; set; } = string.Empty;
 
     public string SenderName { get; set; } = string.Empty;
 

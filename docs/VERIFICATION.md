@@ -54,4 +54,8 @@ The AuthorizationChecks executable also verifies preflight evaluation and respon
 
 ## Upload authorization
 
-POST /upload now explicitly requires BlueFoxOwner, matching GET /messages. Existing AuthorizationChecks exercise allowed owner/client/scope and missing/wrong claims. After restart/deployment, verify no/invalid token returns 401; validated tokens failing user/client/scope return 403; the configured user through BlueFox can upload. Do not run a successful upload against the shared database without intended test data. Repeated payloads still create duplicates; deduplication is unchanged. Real-token upload acceptance after this change is pending.
+POST /upload now explicitly requires BlueFoxOwner, matching GET /messages. Existing AuthorizationChecks exercise allowed owner/client/scope and missing/wrong claims. After restart/deployment, verify no/invalid token returns 401; validated tokens failing user/client/scope return 403; the configured user through BlueFox can upload. Do not run a successful upload against the shared database without intended test data. Repeated payloads are skipped after the fingerprint migration is applied. Real-token upload acceptance after this change is pending.
+
+## Import fingerprint checks
+
+Run dotnet run --project tests/ImportChecks/ImportChecks.csproj --configuration Release. Default checks cover identity, within-file duplicates, same-time distinctions, media/captions, invalid input, and cancellation. See IMPORTS.md for opt-in PostgreSQL integration checks using a designated test database and temporary random schema. These SQL execution tests remain pending; no live imports or migration were performed during implementation.

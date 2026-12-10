@@ -6,5 +6,5 @@ public class MessengerExport
 
     public string ThreadName { get; set; } = string.Empty;
 
-    public List<MessengerMessage> Messages { get; set; } = [];
+    public List<MessengerMessage> Messages { get; set; } = null!;
 }
