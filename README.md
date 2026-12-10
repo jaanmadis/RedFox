@@ -45,6 +45,7 @@ The Conversations model defines an integer identity Id and required UTC StartedA
 | GET /hello2 | Configured owner through BlueFox, with access_as_user scope | Latest two messages across the shared table |
 | GET /messages | Same BlueFoxOwner policy as /hello2 | Date-filtered, cursor-paginated messages |
 | GET /conversations | Same BlueFoxOwner policy as /messages | All conversation summaries, oldest first, with message counts |
+| GET /conversations/{conversationId:int}/messages | Same BlueFoxOwner policy as /messages | All assigned messages in chronological order; 404 if conversation is missing |
 | POST /conversations/assign | Same BlueFoxOwner policy as /messages | Assigns unassigned messages; creates/extends conversations |
 | POST /upload | Same BlueFoxOwner policy as /messages | Imports the first multipart file |
 

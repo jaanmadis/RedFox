@@ -2,6 +2,8 @@
 
 ## Baseline
 
+GET /conversations/{id}/messages now returns all messages in one conversation oldest first, with the existing message DTO and authorization policy. No pagination or migration is introduced; general /messages remains unchanged. BlueFox integration is separate future work.
+
 GET /conversations and the BlueFox conversation list now return/display all summaries oldest first with UTC-to-local display and database-calculated message counts. No pagination or new migration is introduced. Browser acceptance after deployment is pending.
 
 Conversation assignment is implemented via POST /conversations/assign with the one-hour gap rule, existing-conversation reuse, and conservative bridge handling. The nullable message relationship/migration and regression checks are included. Migration application, live execution, and any BlueFox conversation UI remain separate steps; see CONVERSATIONS.md.

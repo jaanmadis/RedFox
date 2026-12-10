@@ -54,6 +54,28 @@ using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbConte
     Check(sql.Contains("count(*)") && sql.Contains("ORDER BY") && !sql.Contains("LIMIT"), "PostgreSQL translates counts and ordering without pagination");
 }
 
+var detailRows = new[] {
+    new Message { Id = 3, Timestamp = time.AddMinutes(1), ConversationId = 10, SenderName = "B", Text = "Later", Type = "Generic", IsUnsent = true },
+    new Message { Id = 2, Timestamp = time, ConversationId = 10, SenderName = "A", Text = "Second", Type = "Generic" },
+    new Message { Id = 1, Timestamp = time, ConversationId = 10, SenderName = "A", Text = "First", Type = "Generic" },
+    new Message { Id = 4, Timestamp = time, ConversationId = 20 },
+    new Message { Id = 5, Timestamp = time }
+};
+var detail = ConversationMessageReader.Query(detailRows.AsQueryable(), 10).ToArray();
+Check(detail.Select(m => m.Id).SequenceEqual(new[] { 1, 2, 3 }), "conversation messages chronological with ID tie-break, excludes other/unassigned rows");
+Check(detail[2] == new MessageItem(3, "B", "Later", time.AddMinutes(1), "Generic", true), "conversation messages reuse complete MessageItem DTO");
+Check(!ConversationMessageReader.Query(detailRows.AsQueryable(), 99).Any(), "conversation message empty query");
+Check(ConversationMessageReader.Query(Enumerable.Range(1, 250).Select(id => new Message { Id = id, Timestamp = time, ConversationId = 10 }).AsQueryable(), 10).Count() == 250,
+    "conversation messages are not capped by the paginated messages API limit");
+using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbContext>().UseNpgsql("Host=localhost;Database=unused;Username=unused").Options))
+{
+    var sql = ConversationMessageReader.Query(sqlDb.Messages.AsNoTracking(), 10).ToQueryString();
+    Check(sql.Contains("WHERE") && sql.Contains("ConversationId") && sql.Contains("ORDER BY") && !sql.Contains("LIMIT")
+        && !sql.Contains("Fingerprint") && !sql.Contains("ReactionsJson"), "PostgreSQL filters/projects/orders conversation messages without pagination");
+    var invalid = await ConversationMessageReader.Handle(0, sqlDb, CancellationToken.None);
+    Check(invalid is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 404 }, "nonpositive conversation ID returns 404 without querying database");
+}
+
 var connection = Environment.GetEnvironmentVariable("REDFOX_TEST_POSTGRES");
 if (string.IsNullOrWhiteSpace(connection)) Console.WriteLine("SKIP PostgreSQL assignment checks: set REDFOX_TEST_POSTGRES to a designated test database.");
 else
@@ -92,6 +114,20 @@ else
         {
             firstId = (await db.Messages.SingleAsync(m => m.Id == 1)).ConversationId!.Value;
             lastId = (await db.Messages.SingleAsync(m => m.Id == 3)).ConversationId!.Value;
+            var existingResult = await ConversationMessageReader.Handle(firstId, db, CancellationToken.None);
+            Check(existingResult is Microsoft.AspNetCore.Http.IValueHttpResult { Value: List<MessageItem> actualMessages }
+                && actualMessages.Select(m => m.Id).SequenceEqual(new[] { 1, 2 }), "database conversation messages endpoint");
+            var missingResult = await ConversationMessageReader.Handle(int.MaxValue, db, CancellationToken.None);
+            Check(missingResult is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 404 }, "database missing conversation returns 404");
+            var emptyConversation = new Conversation { StartedAt = time, EndedAt = time };
+            db.Conversations.Add(emptyConversation);
+            await db.SaveChangesAsync();
+            var emptyResult = await ConversationMessageReader.Handle(emptyConversation.Id, db, CancellationToken.None);
+            Check(emptyResult is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 200 }
+                && emptyResult is Microsoft.AspNetCore.Http.IValueHttpResult { Value: List<MessageItem> emptyMessages }
+                && emptyMessages.Count == 0, "database existing empty conversation returns 200 with empty list");
+            db.Conversations.Remove(emptyConversation);
+            await db.SaveChangesAsync();
             db.Messages.AddRange(Row(4, -20), Row(5, 110), Row(6, 60));
             await db.SaveChangesAsync();
         }

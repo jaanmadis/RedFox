@@ -72,6 +72,9 @@ app.MapGet("/messages", MessageReader.Handle)
 app.MapGet("/conversations", ConversationReader.Handle)
     .RequireAuthorization(BlueFoxAccess.Policy);
 
+app.MapGet("/conversations/{conversationId:int}/messages", ConversationMessageReader.Handle)
+    .RequireAuthorization(BlueFoxAccess.Policy);
+
 app.MapPost("/conversations/assign", async (ConversationAssigner assigner, CancellationToken cancellationToken) =>
 {
     try

@@ -20,7 +20,15 @@ Response (HTTP 200):
 
 HTTP 401 means missing/invalid authentication; 403 means the owner/client/scope policy failed. HTTP 409 means another assignment run holds the database advisory lock; retry later. A completed repeat run with no new messages returns zero assignments/creations (ambiguous messages can remain).
 
-## Rule
+## Conversation messages
+
+GET /conversations/{conversationId:int}/messages returns a plain JSON array of all messages assigned to that conversation, ordered by Timestamp ascending then Id ascending. It reuses MessageItem from /messages: id, senderName, text, timestamp (UTC), type, and isUnsent. No pagination, cursor, or page-size parameter is used. Other conversations and unassigned messages are excluded; fingerprint and reaction-storage fields are not exposed.
+
+The endpoint requires the same BlueFoxOwner policy as /messages. An approved request for a missing/nonpositive conversation ID returns 404; an existing empty conversation returns 200 with []. Authentication/authorization runs first (401/403), so anonymous requests do not establish whether the conversation exists. Database filtering, projection, and ordering occur server-side without EF tracking. The existing ConversationId index supports the filter. No migration or BlueFox change is part of this endpoint.
+
+Example: GET /conversations/12/messages with a valid approved bearer token. The general GET /messages date-range/cursor API is unchanged. This new endpoint is read-only.
+
+## Assignment rule
 
 Messages are ordered by UTC timestamp, then ID. Consecutive gaps strictly below one hour belong to one connected episode. A gap of exactly one hour or longer starts a separate episode. The total episode length is unrestricted. One message or one sender alone is a valid episode.
 
