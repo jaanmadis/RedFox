@@ -4,8 +4,19 @@ using RedFox.Models;
 
 namespace RedFox.Services;
 
+public record ConversationMessagesResponse(int ConversationId, IReadOnlyList<MessageItem> Messages, int? NextConversationId);
+public record ConversationMessagePosition(int ConversationId, int? NextConversationId);
+
 public static class ConversationMessageReader
 {
+    public static IQueryable<ConversationMessagePosition> PositionQuery(IQueryable<Conversation> conversations, int conversationId) =>
+        conversations.Where(c => c.Id == conversationId)
+            .Select(c => new ConversationMessagePosition(c.Id,
+                conversations.Where(next => next.StartedAt > c.StartedAt
+                    || (next.StartedAt == c.StartedAt && next.Id > c.Id))
+                    .OrderBy(next => next.StartedAt).ThenBy(next => next.Id)
+                    .Select(next => (int?)next.Id).FirstOrDefault()));
+
     public static IQueryable<MessageItem> Query(IQueryable<Message> messages, int conversationId) =>
         messages.Where(m => m.ConversationId == conversationId)
             .OrderBy(m => m.Timestamp).ThenBy(m => m.Id)
@@ -13,10 +24,12 @@ public static class ConversationMessageReader
 
     public static async Task<IResult> Handle(int conversationId, RedFoxDbContext db, CancellationToken cancellationToken)
     {
-        if (conversationId <= 0 || !await db.Conversations.AsNoTracking()
-            .AnyAsync(c => c.Id == conversationId, cancellationToken))
-            return Results.NotFound();
+        if (conversationId <= 0) return Results.NotFound();
+        var position = await PositionQuery(db.Conversations.AsNoTracking(), conversationId)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (position is null) return Results.NotFound();
 
-        return Results.Ok(await Query(db.Messages.AsNoTracking(), conversationId).ToListAsync(cancellationToken));
+        var messages = await Query(db.Messages.AsNoTracking(), conversationId).ToListAsync(cancellationToken);
+        return Results.Ok(new ConversationMessagesResponse(conversationId, messages, position.NextConversationId));
     }
 }

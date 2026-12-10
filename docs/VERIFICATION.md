@@ -2,7 +2,7 @@
 
 ## Conversation assignment
 
-ConversationChecks also covers per-conversation message filtering, chronological/tie ordering, DTO fields, empty results, more than 200 messages without truncation, Npgsql SQL translation, and nonpositive-ID 404 handling without database access. Optional SQL checks exercise existing/missing/empty conversations through the handler. After deployment, verify GET /conversations/{id}/messages requires the same authorization as /messages, returns every assigned message oldest first, returns 404 for missing conversations, and returns [] for an existing empty conversation. Real PostgreSQL and authenticated browser acceptance remain pending unless the opt-in tests are run. No shared database changes are required.
+ConversationChecks also covers per-conversation message filtering, chronological/tie ordering, DTO fields, empty results, more than 200 messages without truncation, Npgsql SQL translation, and nonpositive-ID 404 handling without database access. Optional SQL checks exercise existing/missing/empty conversations through the handler. After deployment, verify GET /conversations/{id}/messages requires the same authorization as /messages, returns every assigned message oldest first, returns 404 for missing conversations, and returns an envelope with messages:[] for an existing empty conversation. Real PostgreSQL and authenticated browser acceptance remain pending unless the opt-in tests are run. No shared database changes are required.
 
 ConversationChecks also tests list ordering with equal start times, accurate/zero message counts, exclusion of unassigned messages, preserved timestamps, empty results, and Npgsql translation without LIMIT. Optional PostgreSQL execution verifies actual summary counts. After deployment, verify GET /conversations returns 401 without a token and all summaries as an oldest-first array for an approved caller. Live SQL/browser acceptance for this read endpoint remains pending; no shared database writes were performed for it.
 
@@ -67,3 +67,7 @@ POST /upload now explicitly requires BlueFoxOwner, matching GET /messages. Exist
 ## Import fingerprint checks
 
 Run dotnet run --project tests/ImportChecks/ImportChecks.csproj --configuration Release. Default checks cover identity, within-file duplicates, same-time distinctions, media/captions, invalid input, and cancellation. See IMPORTS.md for opt-in PostgreSQL integration checks using a designated test database and temporary random schema. These SQL execution tests remain pending; no live imports or migration were performed during implementation.
+
+## Next conversation response
+
+ConversationChecks covers nonconsecutive IDs, equal-start ID ties, last/only/missing conversations, an entire successor chain, JSON envelope/null serialization, and Npgsql next-ID translation. Optional PostgreSQL handler checks verify current ID, messages, next ID, and empty/last responses. Verify live clients consume response.messages and use the returned nextConversationId for subsequent requests. Real database and browser acceptance remain pending. No shared data was changed.

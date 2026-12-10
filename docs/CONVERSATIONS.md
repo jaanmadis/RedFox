@@ -22,9 +22,21 @@ HTTP 401 means missing/invalid authentication; 403 means the owner/client/scope 
 
 ## Conversation messages
 
-GET /conversations/{conversationId:int}/messages returns a plain JSON array of all messages assigned to that conversation, ordered by Timestamp ascending then Id ascending. It reuses MessageItem from /messages: id, senderName, text, timestamp (UTC), type, and isUnsent. No pagination, cursor, or page-size parameter is used. Other conversations and unassigned messages are excluded; fingerprint and reaction-storage fields are not exposed.
+GET /conversations/{conversationId:int}/messages returns an object containing conversationId, messages, and nextConversationId. The messages array contains every assigned message ordered by Timestamp ascending then Id ascending. It reuses MessageItem from /messages: id, senderName, text, timestamp (UTC), type, and isUnsent. No pagination, cursor, or page-size parameter is used. Other conversations and unassigned messages are excluded; fingerprint and reaction-storage fields are not exposed.
 
-The endpoint requires the same BlueFoxOwner policy as /messages. An approved request for a missing/nonpositive conversation ID returns 404; an existing empty conversation returns 200 with []. Authentication/authorization runs first (401/403), so anonymous requests do not establish whether the conversation exists. Database filtering, projection, and ordering occur server-side without EF tracking. The existing ConversationId index supports the filter. No migration or BlueFox change is part of this endpoint.
+```json
+{
+  "conversationId": 12,
+  "messages": [],
+  "nextConversationId": 37
+}
+```
+
+Next is the first conversation after the requested one in StartedAt ASC, Id ASC order, calculated in PostgreSQL alongside the selected conversation lookup. IDs need not be consecutive or chronological. nextConversationId is null for the last/only conversation, including when the last conversation is empty. Every call computes its own successor, so requesting 37 returns the next ID after 37. Adjacency is current at each lookup, not a frozen traversal snapshot. A next conversation can be deleted/reordered before a subsequent request; handle 404 by refreshing rather than guessing an ID.
+
+This is a breaking response change from the previous plain array. Consumers must read response.messages rather than treating the whole response as an array. BlueFox adaptation is separate work; this backend change does not implement a Load next button or merge behavior.
+
+The endpoint requires the same BlueFoxOwner policy as /messages. An approved request for a missing/nonpositive conversation ID returns 404; an existing empty conversation returns 200 with messages:[] and its next ID. Authentication/authorization runs first (401/403), so anonymous requests do not establish whether the conversation exists. Database filtering, projection, and ordering occur server-side without EF tracking. The existing ConversationId index supports the message filter. No migration or BlueFox change is part of this endpoint.
 
 Example: GET /conversations/12/messages with a valid approved bearer token. The general GET /messages date-range/cursor API is unchanged. This new endpoint is read-only.
 

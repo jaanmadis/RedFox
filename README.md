@@ -37,6 +37,8 @@ Start BlueFox separately. CORS permits http://localhost:5173 and https://agreeab
 
 ## Endpoints and limitations
 
+GET /conversations/{id}/messages now returns { conversationId, messages, nextConversationId }, not a plain array. Next follows conversation StartedAt/Id order and is null at the end; every subsequent call returns its own next ID. Existing clients must read the messages property. See docs/CONVERSATIONS.md. Authorization and general /messages behavior are unchanged; no database migration is needed.
+
 The Conversations model defines an integer identity Id and required UTC StartedAt/EndedAt timestamps. AddMessageConversation adds nullable message assignments. POST /conversations/assign groups unassigned messages with a one-hour gap rule, reuses existing conversations, and preserves ambiguous bridges for review. See docs/CONVERSATIONS.md. Remember that local RedFox and Azure currently use the same cloud database; database update and assignment affect that shared database.
 
 | Endpoint | Access | Behavior |

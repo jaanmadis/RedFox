@@ -54,6 +54,34 @@ using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbConte
     Check(sql.Contains("count(*)") && sql.Contains("ORDER BY") && !sql.Contains("LIMIT"), "PostgreSQL translates counts and ordering without pagination");
 }
 
+var positions = new[] {
+    new Conversation { Id = 80, StartedAt = time },
+    new Conversation { Id = 3, StartedAt = time.AddHours(1) },
+    new Conversation { Id = 9, StartedAt = time.AddHours(1) },
+    new Conversation { Id = 1, StartedAt = time.AddHours(2) }
+}.AsQueryable();
+Check(ConversationMessageReader.PositionQuery(positions, 80).Single().NextConversationId == 3, "next conversation is chronological, not ID plus one");
+Check(ConversationMessageReader.PositionQuery(positions, 3).Single().NextConversationId == 9, "next uses ID tie-break for equal start times");
+Check(ConversationMessageReader.PositionQuery(positions, 9).Single().NextConversationId == 1, "next advances past same-time group");
+Check(ConversationMessageReader.PositionQuery(positions, 1).Single().NextConversationId is null, "last conversation returns null next ID");
+Check(!ConversationMessageReader.PositionQuery(positions, 99).Any(), "missing conversation has no position");
+Check(ConversationMessageReader.PositionQuery(new[] { new Conversation { Id = 5, StartedAt = time } }.AsQueryable(), 5).Single().NextConversationId is null, "only conversation returns null next ID");
+var chain = new List<int>();
+int? current = 80;
+while (current is { } id) {
+    chain.Add(id);
+    current = ConversationMessageReader.PositionQuery(positions, id).Single().NextConversationId;
+    if (chain.Count > 4) throw new Exception("Next conversation chain contains a cycle");
+}
+Check(chain.SequenceEqual(new[] { 80, 3, 9, 1 }), "successive calls traverse the complete next-next-next chain");
+var envelopeJson = System.Text.Json.JsonSerializer.Serialize(
+    new ConversationMessagesResponse(1, Array.Empty<MessageItem>(), null),
+    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+using (var json = System.Text.Json.JsonDocument.Parse(envelopeJson))
+    Check(json.RootElement.GetProperty("conversationId").GetInt32() == 1
+        && json.RootElement.GetProperty("messages").GetArrayLength() == 0
+        && json.RootElement.GetProperty("nextConversationId").ValueKind == System.Text.Json.JsonValueKind.Null,
+        "response serializes camelCase envelope and explicit null next ID");
 var detailRows = new[] {
     new Message { Id = 3, Timestamp = time.AddMinutes(1), ConversationId = 10, SenderName = "B", Text = "Later", Type = "Generic", IsUnsent = true },
     new Message { Id = 2, Timestamp = time, ConversationId = 10, SenderName = "A", Text = "Second", Type = "Generic" },
@@ -74,6 +102,8 @@ using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbConte
         && !sql.Contains("Fingerprint") && !sql.Contains("ReactionsJson"), "PostgreSQL filters/projects/orders conversation messages without pagination");
     var invalid = await ConversationMessageReader.Handle(0, sqlDb, CancellationToken.None);
     Check(invalid is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 404 }, "nonpositive conversation ID returns 404 without querying database");
+    var positionSql = ConversationMessageReader.PositionQuery(sqlDb.Conversations.AsNoTracking(), 10).ToQueryString();
+    Check(positionSql.Contains("ORDER BY") && positionSql.Contains("LIMIT 1"), "PostgreSQL computes next ID server-side without loading all conversations");
 }
 
 var connection = Environment.GetEnvironmentVariable("REDFOX_TEST_POSTGRES");
@@ -115,8 +145,12 @@ else
             firstId = (await db.Messages.SingleAsync(m => m.Id == 1)).ConversationId!.Value;
             lastId = (await db.Messages.SingleAsync(m => m.Id == 3)).ConversationId!.Value;
             var existingResult = await ConversationMessageReader.Handle(firstId, db, CancellationToken.None);
-            Check(existingResult is Microsoft.AspNetCore.Http.IValueHttpResult { Value: List<MessageItem> actualMessages }
-                && actualMessages.Select(m => m.Id).SequenceEqual(new[] { 1, 2 }), "database conversation messages endpoint");
+            Check(existingResult is Microsoft.AspNetCore.Http.IValueHttpResult { Value: ConversationMessagesResponse actual }
+                && actual.ConversationId == firstId && actual.NextConversationId == lastId
+                && actual.Messages.Select(m => m.Id).SequenceEqual(new[] { 1, 2 }), "database conversation messages and next ID response");
+            var lastResult = await ConversationMessageReader.Handle(lastId, db, CancellationToken.None);
+            Check(lastResult is Microsoft.AspNetCore.Http.IValueHttpResult { Value: ConversationMessagesResponse last }
+                && last.NextConversationId is null, "database last conversation returns null next ID");
             var missingResult = await ConversationMessageReader.Handle(int.MaxValue, db, CancellationToken.None);
             Check(missingResult is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 404 }, "database missing conversation returns 404");
             var emptyConversation = new Conversation { StartedAt = time, EndedAt = time };
@@ -124,8 +158,9 @@ else
             await db.SaveChangesAsync();
             var emptyResult = await ConversationMessageReader.Handle(emptyConversation.Id, db, CancellationToken.None);
             Check(emptyResult is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 200 }
-                && emptyResult is Microsoft.AspNetCore.Http.IValueHttpResult { Value: List<MessageItem> emptyMessages }
-                && emptyMessages.Count == 0, "database existing empty conversation returns 200 with empty list");
+                && emptyResult is Microsoft.AspNetCore.Http.IValueHttpResult { Value: ConversationMessagesResponse emptyMessages }
+                && emptyMessages.ConversationId == emptyConversation.Id && emptyMessages.Messages.Count == 0
+                && emptyMessages.NextConversationId == lastId, "database empty conversation returns envelope and next ID");
             db.Conversations.Remove(emptyConversation);
             await db.SaveChangesAsync();
             db.Messages.AddRange(Row(4, -20), Row(5, 110), Row(6, 60));

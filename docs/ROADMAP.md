@@ -2,6 +2,8 @@
 
 ## Baseline
 
+Conversation-message responses now include conversationId, messages, and nextConversationId (null at the end). The next ID follows StartedAt ASC, Id ASC and is recalculated on every request. This breaks the old plain-array response; BlueFox parsing and Load next behavior remain separate work. No migration is required.
+
 GET /conversations/{id}/messages now returns all messages in one conversation oldest first, with the existing message DTO and authorization policy. No pagination or migration is introduced; general /messages remains unchanged. BlueFox integration is separate future work.
 
 GET /conversations and the BlueFox conversation list now return/display all summaries oldest first with UTC-to-local display and database-calculated message counts. No pagination or new migration is introduced. Browser acceptance after deployment is pending.
