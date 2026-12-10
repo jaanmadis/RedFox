@@ -84,7 +84,7 @@ if (!string.IsNullOrEmpty(connection))
           "Id" integer PRIMARY KEY, "Timestamp" timestamptz NOT NULL,
           "SenderName" text NOT NULL, "Text" text NOT NULL,
           "Type" text NOT NULL, "IsUnsent" boolean NOT NULL, "ReactionsJson" text NOT NULL,
-          "Fingerprint" varchar(64) NOT NULL
+          "Fingerprint" varchar(64) NOT NULL, "ConversationId" integer NULL
         ) ON COMMIT DROP;
         CREATE INDEX ON "Messages" ("Timestamp", "Id");
         """);

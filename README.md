@@ -37,20 +37,21 @@ Start BlueFox separately. CORS permits http://localhost:5173 and https://agreeab
 
 ## Endpoints and limitations
 
-The Conversations model defines an integer identity Id and required UTC StartedAt/EndedAt timestamps. Apply the AddConversations migration through the existing database migration procedure to create the table. No grouping or message relationship is implemented yet. Remember that local RedFox and Azure currently use the same cloud database; database update changes that shared database.
+The Conversations model defines an integer identity Id and required UTC StartedAt/EndedAt timestamps. AddMessageConversation adds nullable message assignments. POST /conversations/assign groups unassigned messages with a one-hour gap rule, reuses existing conversations, and preserves ambiguous bridges for review. See docs/CONVERSATIONS.md. Remember that local RedFox and Azure currently use the same cloud database; database update and assignment affect that shared database.
 
 | Endpoint | Access | Behavior |
 | --- | --- | --- |
 | GET /hello | Anonymous | Greeting and time |
 | GET /hello2 | Configured owner through BlueFox, with access_as_user scope | Latest two messages across the shared table |
 | GET /messages | Same BlueFoxOwner policy as /hello2 | Date-filtered, cursor-paginated messages |
+| POST /conversations/assign | Same BlueFoxOwner policy as /messages | Assigns unassigned messages; creates/extends conversations |
 | POST /upload | Same BlueFoxOwner policy as /messages | Imports the first multipart file |
 
 Imports deduplicate text messages using a unique SHA-256 fingerprint of exact sender, Unix-millisecond timestamp, and text. Blank/non-text entries are skipped; captions in text are retained. See docs/IMPORTS.md for validation, counts, and migration rollout. Per-user ownership remains unimplemented. Conversation metadata is not persisted. DTO property names define the supported input; case-insensitive matching does not translate snake_case. Validate a representative synthetic export before supporting another format.
 
 ### Private endpoint authorization
 
-GET /hello2, GET /messages, and POST /upload all require the BlueFoxOwner policy.
+GET /hello2, GET /messages, POST /upload, and POST /conversations/assign all require the BlueFoxOwner policy.
 
 The BlueFoxOwner policy supplements normal JWT validation for these private endpoints. It requires the configured AzureAd:TenantId, BlueFoxAccess:UserObjectId, BlueFoxAccess:ClientId, and the exact delegated access_as_user scope. It accepts azp for v2 tokens and appid for v1 tokens. Missing or invalid configuration denies access. IDs are public identifiers, not secrets. Environment overrides are BlueFoxAccess__UserObjectId and BlueFoxAccess__ClientId; verify these and AzureAd__TenantId in Azure before release.
 

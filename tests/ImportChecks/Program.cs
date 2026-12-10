@@ -66,12 +66,16 @@ else
         await using var db = Context();
         var migrations = db.Database.GetMigrations().ToArray();
         var migrator = db.GetService<IMigrator>();
-        await migrator.MigrateAsync(migrations[^2]);
+        var fingerprintIndex = Array.FindIndex(migrations, m => m.EndsWith("_AddMessageFingerprint"));
+        var beforeFingerprint = migrations[fingerprintIndex - 1];
+        var fingerprintMigration = migrations[fingerprintIndex];
+        await migrator.MigrateAsync(beforeFingerprint);
         const string sender = "Täst 😀";
         const string body = "\"text\"\nõ end ";
         const long legacyTime = -123456789;
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"Messages\" (\"SenderName\", \"Text\", \"Timestamp\", \"Type\", \"IsUnsent\", \"ReactionsJson\") VALUES ({sender}, {body}, {DateTimeOffset.FromUnixTimeMilliseconds(legacyTime).UtcDateTime}, 'Generic', false, '[]')");
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(fingerprintMigration);
+        await migrator.MigrateAsync(); // Bring later columns up before querying the current EF model.
         Check((await db.Messages.SingleAsync()).Fingerprint == MessageFingerprint.Create(sender, legacyTime, body), "migration/.NET Unicode and negative timestamp hash parity");
         Check((await new MessengerImporter(db).ImportAsync(Json(Payload(Text(sender, legacyTime, body))))).DuplicatesSkipped == 1, "backfilled message deduplicates");
         var importer = new MessengerImporter(db);
@@ -95,9 +99,9 @@ else
         catch (PostgresException ex) when (ex.SqlState == "23514") { }
         Check(await db.Messages.CountAsync() == before, "second batch failure rolls back first batch");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Messages\" DROP CONSTRAINT test_failure");
-        await migrator.MigrateAsync(migrations[^2]);
+        await migrator.MigrateAsync(beforeFingerprint);
         await db.Database.ExecuteSqlRawAsync("INSERT INTO \"Messages\" (\"SenderName\", \"Text\", \"Timestamp\", \"Type\", \"IsUnsent\", \"ReactionsJson\") SELECT \"SenderName\", \"Text\", \"Timestamp\", \"Type\", \"IsUnsent\", \"ReactionsJson\" FROM \"Messages\" LIMIT 1");
-        try { await migrator.MigrateAsync(); throw new Exception("Expected duplicate migration failure"); }
+        try { await migrator.MigrateAsync(fingerprintMigration); throw new Exception("Expected duplicate migration failure"); }
         catch (PostgresException ex) when (ex.SqlState == "P0001") { Check(true, "duplicate backfill fails safely"); }
         var remaining = await db.Database.SqlQueryRaw<long>("SELECT count(*) AS \"Value\" FROM \"Messages\"").SingleAsync();
         Check(remaining == before + 1, "failed migration preserves legacy rows");

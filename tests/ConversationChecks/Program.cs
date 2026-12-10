@@ -1,0 +1,126 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using RedFox.Data;
+using RedFox.Models;
+using RedFox.Services;
+
+var checks = 0;
+void Check(bool value, string name) { if (!value) throw new Exception(name); Console.WriteLine("PASS " + name); checks++; }
+var time = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+MessagePosition M(int id, double minutes, int? conversation = null) => new(id, time.AddMinutes(minutes), conversation);
+ConversationPlan Plan(params MessagePosition[] messages) => ConversationPlanner.Plan(messages);
+var empty = Plan();
+Check(empty.Groups.Count == 0 && empty.MessagesLeftUnassigned == 0, "empty stream");
+var single = Plan(M(1, 0));
+Check(single.Groups.Count == 1 && single.Groups[0].ExistingConversationId is null && single.Groups[0].StartedAt == single.Groups[0].EndedAt, "single message creates episode");
+Check(Plan(M(1, 0), M(2, 59.999)).Groups.Count == 1, "below one hour joins");
+Check(Plan(M(1, 0), M(2, 60)).Groups.Count == 2, "exactly one hour splits");
+Check(Plan(M(1, 0), M(2, 61)).Groups.Count == 2, "above one hour splits");
+var longRun = Plan(M(1, 0), M(2, 45), M(3, 90), M(4, 135));
+Check(longRun.Groups.Count == 1 && longRun.Groups[0].EndedAt == time.AddMinutes(135), "consecutive gaps allow multi-hour episode");
+var ties = Plan(M(3, 0), M(1, 0), M(2, 0));
+Check(ties.Groups.Single().MessageIds.SequenceEqual(new[] { 1, 2, 3 }), "equal timestamps ordered by id");
+Check(Plan(M(1, 0, 10), M(2, 10)).Groups.Single().ExistingConversationId == 10, "append to existing conversation");
+Check(Plan(M(1, -10), M(2, 0, 10)).Groups.Single().ExistingConversationId == 10, "prepend before existing conversation");
+var inside = Plan(M(1, 0, 10), M(2, 10), M(3, 20, 10));
+Check(inside.Groups.Single().ExistingConversationId == 10 && inside.Groups.Single().MessageIds.SequenceEqual(new[] { 2 }), "fill inside same conversation without reassigning anchors");
+var bridge = Plan(M(1, 0, 10), M(2, 30), M(3, 60), M(4, 90, 20));
+Check(bridge.Groups.Count == 0 && bridge.MessagesLeftUnassigned == 2, "entire chain bridging existing conversations stays unassigned");
+Check(Plan(M(1, 0, 10), M(2, 15, 10)).Groups.Count == 0, "already assigned stream unchanged");
+Check(Plan(M(1, 0, 10), M(2, 60)).Groups.Single().ExistingConversationId is null, "exact-hour distance from existing starts new");
+var separated = Plan(M(1, 0, 10), M(2, 30), M(3, 60, 20), M(4, 200));
+Check(separated.Groups.Count == 1 && separated.Groups[0].MessageIds.SequenceEqual(new[] { 4 }) && separated.MessagesLeftUnassigned == 1, "ambiguity does not block separate new episode");
+var rerunInput = longRun.Groups.SelectMany((g, index) => g.MessageIds.Select(id => new MessagePosition(id,
+    new[] { time, time.AddMinutes(45), time.AddMinutes(90), time.AddMinutes(135) }[id - 1], index + 1)));
+Check(ConversationPlanner.Plan(rerunInput).Groups.Count == 0, "planner repeat run is no-op");
+Check(Plan(M(1, 0, 10), M(2, 10), M(3, 200), M(4, 210, 10)).Groups.All(g => g.ExistingConversationId == 10), "disconnected pieces preserve existing identity");
+Check(Plan(M(3, 0, 20), M(2, 0), M(1, 0, 10)).MessagesLeftUnassigned == 1, "same-timestamp anchors still detect ambiguity");
+
+var connection = Environment.GetEnvironmentVariable("REDFOX_TEST_POSTGRES");
+if (string.IsNullOrWhiteSpace(connection)) Console.WriteLine("SKIP PostgreSQL assignment checks: set REDFOX_TEST_POSTGRES to a designated test database.");
+else
+{
+    var schema = "foxx_conversation_test_" + Guid.NewGuid().ToString("N");
+    await using var admin = new NpgsqlConnection(connection);
+    await admin.OpenAsync();
+    await using (var create = new NpgsqlCommand($"CREATE SCHEMA {schema}", admin)) await create.ExecuteNonQueryAsync();
+    var cs = new NpgsqlConnectionStringBuilder(connection) { SearchPath = schema }.ConnectionString;
+    RedFoxDbContext Context() => new(new DbContextOptionsBuilder<RedFoxDbContext>().UseNpgsql(cs).Options);
+    Message Row(int id, double minutes, int? conversation = null) => new()
+    {
+        Id = id, Timestamp = time.AddMinutes(minutes), ConversationId = conversation,
+        Fingerprint = MessageFingerprint.Create("Test", id, "Synthetic " + id),
+        Text = "Synthetic " + id, SenderName = "Test"
+    };
+    try
+    {
+        await using (var setup = Context()) await setup.Database.MigrateAsync();
+        await using (var setup = Context())
+        {
+            setup.Messages.AddRange(Row(1, 0), Row(2, 30), Row(3, 90));
+            await setup.SaveChangesAsync();
+        }
+        await using (var db = Context())
+            Check(await new ConversationAssigner(db).AssignAsync() == new AssignmentResult(3, 2, 0), "database initial assignment");
+        await using (var db = Context())
+            Check(await new ConversationAssigner(db).AssignAsync() == new AssignmentResult(0, 0, 0), "database repeat no-op");
+        int firstId, lastId;
+        await using (var db = Context())
+        {
+            firstId = (await db.Messages.SingleAsync(m => m.Id == 1)).ConversationId!.Value;
+            lastId = (await db.Messages.SingleAsync(m => m.Id == 3)).ConversationId!.Value;
+            db.Messages.AddRange(Row(4, -20), Row(5, 110), Row(6, 60));
+            await db.SaveChangesAsync();
+        }
+        // The 60-minute new message bridges both old conversations, along with 110.
+        await using (var db = Context())
+            Check(await new ConversationAssigner(db).AssignAsync() == new AssignmentResult(0, 0, 3), "database bridge leaves full component unassigned");
+        await using (var db = Context())
+        {
+            await db.Messages.Where(m => m.Id == 6).ExecuteDeleteAsync();
+        }
+        await using (var db = Context())
+            Check(await new ConversationAssigner(db).AssignAsync() == new AssignmentResult(2, 0, 0), "database append/prepend reuse identities");
+        await using (var db = Context())
+        {
+            Check((await db.Conversations.FindAsync(firstId))!.StartedAt == time.AddMinutes(-20)
+                && (await db.Conversations.FindAsync(lastId))!.EndedAt == time.AddMinutes(110), "bounds expanded");
+            Check((await db.Messages.FindAsync(1))!.ConversationId == firstId && (await db.Messages.FindAsync(3))!.ConversationId == lastId,
+                "existing assignments preserved");
+        }
+        await using (var locked = new NpgsqlConnection(cs))
+        {
+            await locked.OpenAsync();
+            await using var transaction = await locked.BeginTransactionAsync();
+            await using (var cmd = new NpgsqlCommand("SELECT pg_advisory_xact_lock(@key)", locked, transaction))
+            {
+                cmd.Parameters.AddWithValue("key", ConversationAssigner.LockKey);
+                await cmd.ExecuteNonQueryAsync();
+            }
+            await using var db = Context();
+            try { await new ConversationAssigner(db).AssignAsync(); throw new Exception("Expected busy assignment"); }
+            catch (AssignmentInProgressException) { Check(true, "second assignment fails busy without changes"); }
+            await transaction.RollbackAsync();
+        }
+        await using (var setup = Context())
+        {
+            setup.Messages.Add(Row(7, 500));
+            await setup.SaveChangesAsync();
+            await setup.Database.ExecuteSqlRawAsync("ALTER TABLE \"Messages\" ADD CONSTRAINT test_assignment_failure CHECK (\"Id\" <> 7 OR \"ConversationId\" IS NULL)");
+        }
+        await using (var db = Context())
+        {
+            var before = await db.Conversations.CountAsync();
+            try { await new ConversationAssigner(db).AssignAsync(); throw new Exception("Expected assignment failure"); }
+            catch (PostgresException ex) when (ex.SqlState == "23514") { }
+            Check(await db.Conversations.CountAsync() == before && (await db.Messages.FindAsync(7))!.ConversationId is null,
+                "failure rolls back new conversation and assignments");
+        }
+    }
+    finally
+    {
+        await using var drop = new NpgsqlCommand($"DROP SCHEMA {schema} CASCADE", admin);
+        await drop.ExecuteNonQueryAsync();
+    }
+}
+Console.WriteLine($"{checks} conversation checks passed.");

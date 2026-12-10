@@ -31,6 +31,7 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddDbContext<RedFoxDbContext>(options => options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<MessengerImporter>();
 builder.Services.AddScoped<MessageReader>();
+builder.Services.AddScoped<ConversationAssigner>();
 
 var app = builder.Build();
 
@@ -67,6 +68,18 @@ app.MapGet("/hello2", async (RedFoxDbContext db) =>
 
 app.MapGet("/messages", MessageReader.Handle)
     .RequireAuthorization(BlueFoxAccess.Policy);
+
+app.MapPost("/conversations/assign", async (ConversationAssigner assigner, CancellationToken cancellationToken) =>
+{
+    try
+    {
+        return Results.Ok(await assigner.AssignAsync(cancellationToken));
+    }
+    catch (AssignmentInProgressException)
+    {
+        return Results.Conflict(new { message = "Conversation assignment is already running. Try again later." });
+    }
+}).RequireAuthorization(BlueFoxAccess.Policy);
 
 app.MapPost("/upload", async (HttpRequest request, MessengerImporter importer, CancellationToken cancellationToken) =>
 {

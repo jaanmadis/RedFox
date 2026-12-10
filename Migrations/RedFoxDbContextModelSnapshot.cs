@@ -49,6 +49,9 @@ namespace RedFox.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ConversationId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Fingerprint")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -78,12 +81,22 @@ namespace RedFox.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ConversationId");
+
                     b.HasIndex("Fingerprint")
                         .IsUnique();
 
                     b.HasIndex("Timestamp", "Id");
 
                     b.ToTable("Messages");
+                });
+
+            modelBuilder.Entity("RedFox.Models.Message", b =>
+                {
+                    b.HasOne("RedFox.Models.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 #pragma warning restore 612, 618
         }

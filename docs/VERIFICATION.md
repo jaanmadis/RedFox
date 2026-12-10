@@ -1,5 +1,9 @@
 # Verification process
 
+## Conversation assignment
+
+Run `dotnet run --project tests/ConversationChecks/ConversationChecks.csproj --configuration Release`. Pure checks cover one-hour boundaries, long chains, equal timestamps, append/prepend/fill, ambiguous bridges, preservation of IDs, and repeat runs. See CONVERSATIONS.md for opt-in PostgreSQL checks in a designated test database. No migration or assignment was run against shared history during implementation. After rollout, verify POST /conversations/assign gives 401 without a valid token, 403 for a disallowed authenticated identity, and counts for an approved request. A successful request mutates shared data; use it only when ready to persist grouping.
+
 ## Messages API checks
 
 See MESSAGES.md for the request/response contract and rollout. Run:
