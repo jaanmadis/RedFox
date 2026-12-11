@@ -48,6 +48,7 @@ The Conversations model defines an integer identity Id and required UTC StartedA
 | GET /messages | Same BlueFoxOwner policy as /hello2 | Date-filtered, cursor-paginated messages |
 | GET /conversations | Same BlueFoxOwner policy as /messages | All nonignored summaries, oldest first, with message counts |
 | PUT /conversations/{conversationId:int}/ignore | Same BlueFoxOwner policy as /messages | Idempotently marks a conversation ignored; 204 or 404 |
+| POST /conversations/{primaryId:int}/merge | Same BlueFoxOwner policy as /messages | Absorbs the explicit next visible conversation transactionally |
 | GET /conversations/{conversationId:int}/messages | Same BlueFoxOwner policy as /messages | All assigned messages in chronological order; 404 if conversation is missing |
 | POST /conversations/assign | Same BlueFoxOwner policy as /messages | Assigns unassigned messages; creates/extends conversations |
 | POST /upload | Same BlueFoxOwner policy as /messages | Imports the first multipart file |
@@ -79,3 +80,10 @@ Azure operation is not established by the presence of workflow files. See docs/R
 ## Ignore state
 
 Conversations have IsIgnored (default false). Ignored conversations are excluded from the list and next pointer; direct message responses remain available and include isIgnored. PUT /conversations/{id}/ignore uses the existing owner/client/scope policy. It preserves data and boundaries. Apply the AddConversationIgnore migration before rollout; no un-ignore API or BlueFox control is included. See docs/IGNORE.md.
+
+
+## Merge conversations
+
+Merge summary lookup filters by entity ID before DTO projection, with an offline Npgsql translation regression check in MergeChecks. Restart RedFox after rebuilding to load this fix; no migration is required.
+
+POST /conversations/{primaryId}/merge accepts secondaryConversationId. Both targets must be nonignored, and secondary must be the next visible neighbor. It moves messages, expands min/max boundaries, deletes secondary, and returns the updated summary, moved count, and new next ID. Shared mutation locking coordinates assignment/ignore/merge; ignore can now return 409 when busy. No migration is needed; see docs/MERGE.md. No live merge was executed during implementation.

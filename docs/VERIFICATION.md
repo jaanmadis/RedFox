@@ -75,3 +75,10 @@ ConversationChecks covers nonconsecutive IDs, equal-start ID ties, last/only/mis
 ## Ignore state
 
 ConversationChecks now includes ignore filtering, next-pointer skipping/ties/all-ignored cases, direct ignored access, JSON/defaults/SQL translation, and invalid-ID handling. Optional PostgreSQL checks cover idempotent ignore updates, missing rows, messages/bounds preservation, and grouping that retains ignored state. See IGNORE.md. After applying the migration in the intended environment, test 401/403 authorization, 204 repeated ignore, 404 missing target, list exclusion, and next skipping. Successful ignore requests change shared data; no such requests or migration were executed during implementation.
+
+
+## Merge checks
+
+The merge-summary regression check translates the production filtered query with Npgsql without opening a database connection. It covers the filter-before-record-projection fix for the reported merge 500. All 16 default MergeChecks passed; real PostgreSQL execution remains skipped without a designated test database.
+
+Run dotnet run --project tests/MergeChecks/MergeChecks.csproj --configuration Release. Default checks cover ID validation, ignored/nonadjacent target rejection, eligible pairs, min/max boundaries, input immutability, lock identity, and response contract. Opt-in PostgreSQL checks are described in MERGE.md; no live SQL merge was performed. After rollout, verify 401/403 protection, 400 invalid pair, 404 missing pair, 409 ignored/nonadjacent/busy conflict, and a synthetic successful merge with correct survivor/counts/next ID. A successful request deletes secondary and changes shared data; do not test against real history without intending that change. Ignore now also returns 409 during another active mutation.

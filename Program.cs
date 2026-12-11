@@ -75,6 +75,9 @@ app.MapGet("/conversations", ConversationReader.Handle)
 app.MapPut("/conversations/{conversationId:int}/ignore", ConversationIgnore.Handle)
     .RequireAuthorization(BlueFoxAccess.Policy);
 
+app.MapPost("/conversations/{primaryId:int}/merge", ConversationMerger.Handle)
+    .RequireAuthorization(BlueFoxAccess.Policy);
+
 app.MapGet("/conversations/{conversationId:int}/messages", ConversationMessageReader.Handle)
     .RequireAuthorization(BlueFoxAccess.Policy);
 
@@ -86,7 +89,7 @@ app.MapPost("/conversations/assign", async (ConversationAssigner assigner, Cance
     }
     catch (AssignmentInProgressException)
     {
-        return Results.Conflict(new { message = "Conversation assignment is already running. Try again later." });
+        return Results.Conflict(new { message = "Another conversation update is running. Try again later." });
     }
 }).RequireAuthorization(BlueFoxAccess.Policy);
 

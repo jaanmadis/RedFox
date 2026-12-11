@@ -54,7 +54,7 @@ Checking the whole connected run matters: several unassigned messages may jointl
 
 Example: conversation A at 10:00, new messages at 10:30/11:00, conversation B at 11:30. Both new messages remain unassigned because the chain bridges A and B. With only A at 10:00 and new messages at 10:30/11:00, both extend A.
 
-This is a temporal grouping heuristic, not topic or reply analysis. Delayed replies separated by an hour will need future manual merging. Split/merge/move/labels remain future work.
+This is a temporal grouping heuristic, not topic or reply analysis. Delayed replies separated by an hour will need future manual merging. Manual merge is now available via POST /conversations/{primaryId}/merge; see MERGE.md. Split/move/labels remain future work.
 
 ## Database and concurrency
 
@@ -81,3 +81,8 @@ Default tests exercise the pure planner. Optional REDFOX_TEST_POSTGRES integrati
 ## Ignore filtering
 
 See IGNORE.md. PUT /conversations/{id}/ignore marks the conversation ignored without deleting data. The list and nextConversationId exclude ignored rows. Direct detail access still succeeds and includes isIgnored. A known ignored conversation can still find its next nonignored neighbor. No un-ignore or include-ignored option is added.
+
+
+## Manual merge
+
+See MERGE.md for the explicit-primary/secondary API, visible-neighbor validation, response, rollback, and retry semantics. Assignment, merge, and ignore share the mutation lock; 409 can indicate any active conversation update. Ignored intermediates are not absorbed.

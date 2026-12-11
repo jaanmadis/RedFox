@@ -2,6 +2,10 @@
 
 ## Baseline
 
+The reported merge-response query translation failure is fixed by filtering entities before summary projection. Npgsql translation is now covered in default MergeChecks; live database acceptance remains pending.
+
+Explicit next-visible conversation merge is implemented in RedFox, with transactional move/boundary update/secondary deletion and shared assignment/ignore locking. No migration or BlueFox merge UI is included. Live PostgreSQL acceptance remains pending; see MERGE.md.
+
 Ignore state and its authenticated PUT endpoint are implemented. List/next browsing excludes ignored conversations; direct detail access reports isIgnored. AddConversationIgnore migration and real database acceptance remain pending; BlueFox controls and un-ignore are future work. See IGNORE.md.
 
 Conversation-message responses now include conversationId, messages, and nextConversationId (null at the end). The next ID follows StartedAt ASC, Id ASC and is recalculated on every request. This breaks the old plain-array response; BlueFox parsing and Load next behavior remain separate work. No migration is required.

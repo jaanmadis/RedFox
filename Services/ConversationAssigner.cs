@@ -12,19 +12,17 @@ public sealed class AssignmentInProgressException : Exception;
 public class ConversationAssigner(RedFoxDbContext db)
 {
     // A transaction-level PostgreSQL lock shared by every API instance.
-    public const long LockKey = 7349561201;
+    public const long LockKey = ConversationMutationLock.Key;
 
     public async Task<AssignmentResult> AssignAsync(CancellationToken cancellationToken = default)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var acquired = await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock({LockKey}) AS \"Value\"")
-            .SingleAsync(cancellationToken);
+        var acquired = await ConversationMutationLock.TryAcquireAsync(db, cancellationToken);
         if (!acquired) throw new AssignmentInProgressException();
 
         // Prevent an import or another writer from changing neighbors during planning.
         // These locks release on commit/rollback. Reads remain available.
-        await db.Database.ExecuteSqlRawAsync(
-            "LOCK TABLE \"Messages\", \"Conversations\" IN SHARE ROW EXCLUSIVE MODE", cancellationToken);
+        await ConversationMutationLock.LockTablesAsync(db, cancellationToken);
         var positions = await db.Messages.AsNoTracking()
             .Select(m => new MessagePosition(m.Id, m.Timestamp, m.ConversationId))
             .ToListAsync(cancellationToken);

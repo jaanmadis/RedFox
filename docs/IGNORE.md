@@ -9,7 +9,7 @@ PUT /conversations/12/ignore
 Authorization: Bearer <access-token>
 ```
 
-No request body is needed. The endpoint uses the same BlueFoxOwner policy as /messages. Missing/invalid authentication yields 401; an authenticated caller failing owner/client/scope yields 403. An existing conversation returns 204, including when already ignored. A missing/nonpositive ID returns 404 after authorization. A single parameterized database update makes repeated calls idempotent without a read-then-write race.
+No request body is needed. The endpoint uses the same BlueFoxOwner policy as /messages. Missing/invalid authentication yields 401; an authenticated caller failing owner/client/scope yields 403. An existing conversation returns 204, including when already ignored. A missing/nonpositive ID returns 404 after authorization. A single parameterized update inside a transaction makes repeated calls idempotent without a read-then-write race. Ignore shares the assignment/merge mutation lock and returns 409 if another conversation update is running.
 
 ## Browsing behavior
 
