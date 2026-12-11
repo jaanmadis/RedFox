@@ -69,6 +69,14 @@ app.MapGet("/hello2", async (RedFoxDbContext db) =>
 app.MapGet("/messages", MessageReader.Handle)
     .RequireAuthorization(BlueFoxAccess.Policy);
 
+app.MapGet("/tags", TagManager.List).RequireAuthorization(BlueFoxAccess.Policy);
+app.MapGet("/tags/{tagId:int}", TagManager.Get).RequireAuthorization(BlueFoxAccess.Policy);
+app.MapPost("/tags", TagManager.Create).RequireAuthorization(BlueFoxAccess.Policy);
+app.MapDelete("/tags/{tagId:int}", TagManager.Delete).RequireAuthorization(BlueFoxAccess.Policy);
+app.MapGet("/conversations/{conversationId:int}/tags", TagManager.ListForConversation).RequireAuthorization(BlueFoxAccess.Policy);
+app.MapPut("/conversations/{conversationId:int}/tags/{tagId:int}", TagManager.Assign).RequireAuthorization(BlueFoxAccess.Policy);
+app.MapDelete("/conversations/{conversationId:int}/tags/{tagId:int}", TagManager.Remove).RequireAuthorization(BlueFoxAccess.Policy);
+
 app.MapGet("/conversations", ConversationReader.Handle)
     .RequireAuthorization(BlueFoxAccess.Policy);
 

@@ -46,7 +46,7 @@ Assignment, merge, and ignore share the same PostgreSQL transaction advisory loc
 
 Repeating a successful merge with the exact original IDs returns 404 because the secondary is gone. It never automatically absorbs the new next conversation. If a response is lost, refresh the primary/list before deciding what to do; a network failure does not establish whether commit happened. There is no merge history, idempotency receipt, redirect, or undo feature yet. Old links to the secondary return 404.
 
-Future tags, notes, or analysis associations will need explicit merge rules before those entities are introduced; stale analysis must not silently describe changed message membership.
+Merge now preserves the union of conversation tags in the same transaction, deduplicating shared assignments before secondary deletion. Apply AddConversationTags before running this API version. See TAGS.md. Future notes or analysis associations still need explicit merge rules; stale analysis must not silently describe changed message membership.
 
 ## Rollout and verification
 

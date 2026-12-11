@@ -46,6 +46,21 @@ namespace RedFox.Migrations
                     b.ToTable("Conversations");
                 });
 
+            modelBuilder.Entity("RedFox.Models.ConversationTag", b =>
+                {
+                    b.Property<int>("ConversationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ConversationId", "TagId");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("ConversationTags");
+                });
+
             modelBuilder.Entity("RedFox.Models.Message", b =>
                 {
                     b.Property<int>("Id")
@@ -94,6 +109,47 @@ namespace RedFox.Migrations
                     b.HasIndex("Timestamp", "Id");
 
                     b.ToTable("Messages");
+                });
+
+            modelBuilder.Entity("RedFox.Models.Tag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("Tags");
+                });
+
+            modelBuilder.Entity("RedFox.Models.ConversationTag", b =>
+                {
+                    b.HasOne("RedFox.Models.Conversation", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RedFox.Models.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("RedFox.Models.Message", b =>

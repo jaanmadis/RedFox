@@ -87,3 +87,7 @@ Conversations have IsIgnored (default false). Ignored conversations are excluded
 Merge summary lookup filters by entity ID before DTO projection, with an offline Npgsql translation regression check in MergeChecks. Restart RedFox after rebuilding to load this fix; no migration is required.
 
 POST /conversations/{primaryId}/merge accepts secondaryConversationId. Both targets must be nonignored, and secondary must be the next visible neighbor. It moves messages, expands min/max boundaries, deletes secondary, and returns the updated summary, moved count, and new next ID. Shared mutation locking coordinates assignment/ignore/merge; ignore can now return 409 when busy. No migration is needed; see docs/MERGE.md. No live merge was executed during implementation.
+
+## Conversation tags
+
+Tags and ConversationTags support zero or many labels per conversation, independent of IsIgnored. Protected APIs list/create/delete tags and list/add/remove conversation assignments. Names are trimmed and unique ignoring case; merges transactionally preserve the union of both conversations' tags. Existing conversation response shapes are unchanged. Apply AddConversationTags before deploying/restarting the updated API, including merge. See docs/TAGS.md for routes, status codes, migration and verification. No BlueFox changes or live migration are included.

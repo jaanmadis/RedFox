@@ -55,6 +55,11 @@ public static class ConversationMerger
         var updated = await db.Conversations.Where(c => c.Id == primaryId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.StartedAt, bounds.StartedAt)
                 .SetProperty(c => c.EndedAt, bounds.EndedAt), cancellationToken);
+        // Copy the union before deleting secondary; its old assignments cascade on deletion.
+        await db.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO ""ConversationTags"" (""ConversationId"", ""TagId"")
+            SELECT {primaryId}, ""TagId"" FROM ""ConversationTags"" WHERE ""ConversationId"" = {secondaryId}
+            ON CONFLICT (""ConversationId"", ""TagId"") DO NOTHING", cancellationToken);
         var deleted = await db.Conversations.Where(c => c.Id == secondaryId).ExecuteDeleteAsync(cancellationToken);
         if (updated != 1 || deleted != 1) throw new InvalidOperationException("Merge targets changed during the transaction.");
 

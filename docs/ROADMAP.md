@@ -2,6 +2,8 @@
 
 ## Baseline
 
+Conversation tags are implemented with normalized unique names, a composite-key assignment table, protected management APIs and transactional union during merge. AddConversationTags must be applied before deployment. BlueFox tagging UI, tag-based filtering and AI assignment metadata remain future work. See TAGS.md.
+
 The reported merge-response query translation failure is fixed by filtering entities before summary projection. Npgsql translation is now covered in default MergeChecks; live database acceptance remains pending.
 
 Explicit next-visible conversation merge is implemented in RedFox, with transactional move/boundary update/secondary deletion and shared assignment/ignore locking. No migration or BlueFox merge UI is included. Live PostgreSQL acceptance remains pending; see MERGE.md.
