@@ -2,7 +2,7 @@
 
 ## Baseline
 
-Conversation tags are implemented with normalized unique names, a composite-key assignment table, protected management APIs and transactional union during merge. AddConversationTags must be applied before deployment. BlueFox tagging UI, tag-based filtering and AI assignment metadata remain future work. See TAGS.md.
+Conversation tags are implemented with normalized unique names, a composite-key assignment table, protected management APIs and transactional union during merge. AddConversationTags must be applied before deployment. GET /conversations includes tags using two bulk queries rather than per-conversation queries. BlueFox list display, tag-based filtering and AI assignment metadata remain separate work. See TAGS.md.
 
 The reported merge-response query translation failure is fixed by filtering entities before summary projection. Npgsql translation is now covered in default MergeChecks; live database acceptance remains pending.
 

@@ -54,6 +54,34 @@ using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbConte
     Check(sql.Contains("count(*)") && sql.Contains("ORDER BY") && !sql.Contains("LIMIT"), "PostgreSQL translates counts and ordering without pagination");
 }
 
+var tagConversations = new[] {
+    new Conversation { Id = 1, StartedAt = time }, new Conversation { Id = 2, StartedAt = time },
+    new Conversation { Id = 3, IsIgnored = true }
+}.AsQueryable();
+var catalog = new[] { new Tag { Id = 8, Name = "Work", NormalizedName = "WORK" },
+    new Tag { Id = 4, Name = "Personal", NormalizedName = "PERSONAL" } }.AsQueryable();
+var assignments = new[] { new ConversationTag { ConversationId = 1, TagId = 8 },
+    new ConversationTag { ConversationId = 1, TagId = 4 }, new ConversationTag { ConversationId = 3, TagId = 8 } }.AsQueryable();
+var tagRows = ConversationReader.TagRowsQuery(tagConversations, assignments, catalog).ToArray();
+var tagged = ConversationReader.WithTags(ConversationReader.Query(tagConversations, Array.Empty<Message>().AsQueryable()), tagRows);
+Check(tagged.Select(c => c.Id).SequenceEqual(new[] { 1, 2 }), "tagged summaries preserve order and ignored exclusion");
+Check(tagged[0].Tags.Select(t => t.Id).SequenceEqual(new[] { 4, 8 }), "tags ordered by normalized name, with ID/name only");
+Check(tagged[1].Tags.Count == 0, "untagged conversation has empty array");
+Check(tagRows.All(t => t.ConversationId != 3), "bulk tags exclude ignored conversations");
+Check(ConversationReader.WithTags(Array.Empty<ConversationSummary>(), tagRows).Count == 0, "empty tagged list");
+var taggedJson = System.Text.Json.JsonSerializer.Serialize(tagged,
+    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+using (var json = System.Text.Json.JsonDocument.Parse(taggedJson))
+    Check(json.RootElement[0].GetProperty("tags")[0].GetProperty("name").GetString() == "Personal"
+        && json.RootElement[1].GetProperty("tags").GetArrayLength() == 0
+        && json.RootElement[0].GetProperty("messageCount").GetInt32() == 0, "tagged response JSON preserves fields and empty arrays");
+using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbContext>().UseNpgsql("Host=localhost;Database=unused;Username=unused").Options))
+{
+    var sql = ConversationReader.TagRowsQuery(sqlDb.Conversations, sqlDb.ConversationTags, sqlDb.Tags).ToQueryString();
+    Check(sql.Contains("INNER JOIN") && sql.Contains("IsIgnored") && sql.Contains("ORDER BY")
+        && !sql.Contains("LIMIT"), "bulk tag join translates with filtering and ordering, without per-conversation queries");
+}
+
 var positions = new[] {
     new Conversation { Id = 80, StartedAt = time },
     new Conversation { Id = 3, StartedAt = time.AddHours(1) },
@@ -163,6 +191,30 @@ else
             Check(await new ConversationAssigner(db).AssignAsync() == new AssignmentResult(3, 2, 0), "database initial assignment");
         await using (var db = Context())
             Check(await new ConversationAssigner(db).AssignAsync() == new AssignmentResult(0, 0, 0), "database repeat no-op");
+        // Count actual database round trips at two different list sizes.
+        var counter = new ReaderCounter();
+        await using (var db = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbContext>()
+            .UseNpgsql(cs).AddInterceptors(counter).Options))
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var ids = await db.Conversations.OrderBy(c => c.StartedAt).Select(c => c.Id).ToArrayAsync();
+            var tag = new Tag { Name = "Synthetic", NormalizedName = "SYNTHETIC" };
+            db.Tags.Add(tag);
+            await db.SaveChangesAsync();
+            db.ConversationTags.Add(new() { ConversationId = ids[0], TagId = tag.Id });
+            await db.SaveChangesAsync();
+            counter.Reads = 0;
+            var listed = (Microsoft.AspNetCore.Http.IValueHttpResult)await ConversationReader.Handle(db, CancellationToken.None);
+            var rows = (IReadOnlyList<ConversationWithTags>)listed.Value!;
+            Check(counter.Reads == 2 && rows[0].Tags.Single().Id == tag.Id && rows[1].Tags.Count == 0,
+                "database list returns tags with exactly two queries");
+            db.Conversations.AddRange(Enumerable.Range(1, 100).Select(i => new Conversation { StartedAt = time.AddDays(i), EndedAt = time.AddDays(i) }));
+            await db.SaveChangesAsync();
+            counter.Reads = 0;
+            await ConversationReader.Handle(db, CancellationToken.None);
+            Check(counter.Reads == 2, "102 conversations still use exactly two queries");
+            await transaction.RollbackAsync();
+        }
         int firstId, lastId;
         await using (var db = Context())
         {
@@ -278,3 +330,16 @@ else
     }
 }
 Console.WriteLine($"{checks} conversation checks passed.");
+
+sealed class ReaderCounter : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+{
+    public int Reads { get; set; }
+    public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+        System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+        Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result,
+        CancellationToken cancellationToken = default)
+    {
+        Reads++;
+        return ValueTask.FromResult(result);
+    }
+}

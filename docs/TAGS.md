@@ -24,7 +24,7 @@ Ignored conversations may still be tagged/read directly. Mutations share the exi
 
 ## Merge
 
-Within the existing merge transaction, secondary tag IDs are inserted for primary using parameterized INSERT SELECT ON CONFLICT DO NOTHING, before secondary deletion. This preserves the union without duplicate assignments, including secondary-only tags. Old secondary assignments cascade away. Any failure before commit rolls back tags, messages, boundaries and deletion together. The existing merge response and read response contracts remain unchanged; fetch conversation tags separately.
+Within the existing merge transaction, secondary tag IDs are inserted for primary using parameterized INSERT SELECT ON CONFLICT DO NOTHING, before secondary deletion. This preserves the union without duplicate assignments, including secondary-only tags. Old secondary assignments cascade away. Any failure before commit rolls back tags, messages, boundaries and deletion together. GET /conversations now includes tags: [{id,name}] per summary, with [] when none are assigned. Tags are ordered by normalized name then ID. Two bulk queries retrieve summaries and all visible assignments; an empty list skips the tag query. No query is issued per conversation. The merge and message-detail response contracts remain unchanged; the dedicated conversation-tags endpoint also remains available.
 
 ## Rollout and verification
 
