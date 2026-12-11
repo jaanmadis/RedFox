@@ -7,4 +7,5 @@ public class Conversation
     public DateTime StartedAt { get; set; }
 
     public DateTime EndedAt { get; set; }
+    public bool IsIgnored { get; set; }
 }

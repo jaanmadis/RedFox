@@ -46,7 +46,8 @@ The Conversations model defines an integer identity Id and required UTC StartedA
 | GET /hello | Anonymous | Greeting and time |
 | GET /hello2 | Configured owner through BlueFox, with access_as_user scope | Latest two messages across the shared table |
 | GET /messages | Same BlueFoxOwner policy as /hello2 | Date-filtered, cursor-paginated messages |
-| GET /conversations | Same BlueFoxOwner policy as /messages | All conversation summaries, oldest first, with message counts |
+| GET /conversations | Same BlueFoxOwner policy as /messages | All nonignored summaries, oldest first, with message counts |
+| PUT /conversations/{conversationId:int}/ignore | Same BlueFoxOwner policy as /messages | Idempotently marks a conversation ignored; 204 or 404 |
 | GET /conversations/{conversationId:int}/messages | Same BlueFoxOwner policy as /messages | All assigned messages in chronological order; 404 if conversation is missing |
 | POST /conversations/assign | Same BlueFoxOwner policy as /messages | Assigns unassigned messages; creates/extends conversations |
 | POST /upload | Same BlueFoxOwner policy as /messages | Imports the first multipart file |
@@ -74,3 +75,7 @@ Before an authorized release:
 5. Run docs/VERIFICATION.md against deployed URLs, inspect sanitized logs, and record deployed commits. Review rollback options; application rollback does not reverse database schema changes automatically.
 
 Azure operation is not established by the presence of workflow files. See docs/ROADMAP.md for remaining work.
+
+## Ignore state
+
+Conversations have IsIgnored (default false). Ignored conversations are excluded from the list and next pointer; direct message responses remain available and include isIgnored. PUT /conversations/{id}/ignore uses the existing owner/client/scope policy. It preserves data and boundaries. Apply the AddConversationIgnore migration before rollout; no un-ignore API or BlueFox control is included. See docs/IGNORE.md.

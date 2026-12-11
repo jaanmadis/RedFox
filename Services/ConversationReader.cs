@@ -9,7 +9,7 @@ public record ConversationSummary(int Id, DateTime StartedAt, DateTime EndedAt, 
 public static class ConversationReader
 {
     public static IQueryable<ConversationSummary> Query(IQueryable<Conversation> conversations, IQueryable<Message> messages) =>
-        conversations.OrderBy(c => c.StartedAt).ThenBy(c => c.Id)
+        conversations.Where(c => !c.IsIgnored).OrderBy(c => c.StartedAt).ThenBy(c => c.Id)
             .Select(c => new ConversationSummary(c.Id, c.StartedAt, c.EndedAt,
                 messages.Count(m => m.ConversationId == c.Id)));
 

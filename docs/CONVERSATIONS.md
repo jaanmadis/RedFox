@@ -2,7 +2,7 @@
 
 ## Conversation list
 
-GET /conversations returns all summaries as a JSON array, ordered by StartedAt ascending then Id ascending. Each item contains id, startedAt, endedAt (UTC), and messageCount. No pagination, cursor, or page-size parameter is used. Empty results return []. Counts are computed in PostgreSQL in the same query; zero-message conversations are included and unassigned messages are excluded. No stored count or new migration is needed. This read endpoint requires the same BlueFoxOwner policy as assignment.
+GET /conversations returns all nonignored summaries as a JSON array, ordered by StartedAt ascending then Id ascending. Each item contains id, startedAt, endedAt (UTC), and messageCount. No pagination, cursor, or page-size parameter is used. Empty results return []. Counts are computed in PostgreSQL in the same query; zero-message conversations are included and unassigned messages are excluded. No stored count or new migration is needed. This read endpoint requires the same BlueFoxOwner policy as assignment.
 
 BlueFox's Load conversations button displays the full list with browser-local start/end times and message counts. An already requested list refreshes after successful assignment. The table does not yet open individual conversations.
 
@@ -77,3 +77,7 @@ dotnet run --project tests/ConversationChecks/ConversationChecks.csproj --config
 ```
 
 Default tests exercise the pure planner. Optional REDFOX_TEST_POSTGRES integration checks use only an explicitly designated test database, create/drop a random schema, and verify migration, idempotency, bounds, bridge handling, advisory lock contention, and rollback. Do not point this variable at the shared production database. SQL execution and real authenticated endpoint acceptance remain pending when no test database is provided.
+
+## Ignore filtering
+
+See IGNORE.md. PUT /conversations/{id}/ignore marks the conversation ignored without deleting data. The list and nextConversationId exclude ignored rows. Direct detail access still succeeds and includes isIgnored. A known ignored conversation can still find its next nonignored neighbor. No un-ignore or include-ignored option is added.

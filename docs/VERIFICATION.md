@@ -71,3 +71,7 @@ Run dotnet run --project tests/ImportChecks/ImportChecks.csproj --configuration 
 ## Next conversation response
 
 ConversationChecks covers nonconsecutive IDs, equal-start ID ties, last/only/missing conversations, an entire successor chain, JSON envelope/null serialization, and Npgsql next-ID translation. Optional PostgreSQL handler checks verify current ID, messages, next ID, and empty/last responses. Verify live clients consume response.messages and use the returned nextConversationId for subsequent requests. Real database and browser acceptance remain pending. No shared data was changed.
+
+## Ignore state
+
+ConversationChecks now includes ignore filtering, next-pointer skipping/ties/all-ignored cases, direct ignored access, JSON/defaults/SQL translation, and invalid-ID handling. Optional PostgreSQL checks cover idempotent ignore updates, missing rows, messages/bounds preservation, and grouping that retains ignored state. See IGNORE.md. After applying the migration in the intended environment, test 401/403 authorization, 204 repeated ignore, 404 missing target, list exclusion, and next skipping. Successful ignore requests change shared data; no such requests or migration were executed during implementation.

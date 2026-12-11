@@ -106,6 +106,35 @@ using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbConte
     Check(positionSql.Contains("ORDER BY") && positionSql.Contains("LIMIT 1"), "PostgreSQL computes next ID server-side without loading all conversations");
 }
 
+var ignoredPositions = new[] {
+    new Conversation { Id = 40, StartedAt = time },
+    new Conversation { Id = 2, StartedAt = time.AddHours(1), IsIgnored = true },
+    new Conversation { Id = 5, StartedAt = time.AddHours(1), IsIgnored = true },
+    new Conversation { Id = 9, StartedAt = time.AddHours(1) },
+    new Conversation { Id = 1, StartedAt = time.AddHours(2), IsIgnored = true }
+}.AsQueryable();
+Check(ConversationReader.Query(ignoredPositions, Array.Empty<Message>().AsQueryable()).Select(c => c.Id).SequenceEqual(new[] { 40, 9 }), "conversation list hides ignored rows without changing order");
+Check(ConversationMessageReader.PositionQuery(ignoredPositions, 40).Single().NextConversationId == 9, "next skips multiple ignored rows and respects timestamp ties");
+Check(ConversationMessageReader.PositionQuery(ignoredPositions, 9).Single().NextConversationId is null, "next is null when remaining rows are ignored");
+var ignoredPosition = ConversationMessageReader.PositionQuery(ignoredPositions, 2).Single();
+Check(ignoredPosition.IsIgnored && ignoredPosition.NextConversationId == 9, "ignored conversation remains directly accessible and can find visible next");
+Check(ConversationMessageReader.PositionQuery(ignoredPositions, 1).Single().NextConversationId is null, "last ignored conversation remains directly accessible");
+Check(!ConversationReader.Query(ignoredPositions.Where(c => c.IsIgnored), Array.Empty<Message>().AsQueryable()).Any(), "all-ignored list is empty");
+Check(new Conversation().IsIgnored == false, "new conversations are visible by default");
+var ignoredJson = System.Text.Json.JsonSerializer.Serialize(new ConversationMessagesResponse(2, Array.Empty<MessageItem>(), 9) { IsIgnored = true },
+    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+using (var json = System.Text.Json.JsonDocument.Parse(ignoredJson))
+    Check(json.RootElement.GetProperty("isIgnored").GetBoolean(), "detail response exposes ignored state");
+using (var sqlDb = new RedFoxDbContext(new DbContextOptionsBuilder<RedFoxDbContext>().UseNpgsql("Host=localhost;Database=unused;Username=unused").Options))
+{
+    var listSql = ConversationReader.Query(sqlDb.Conversations, sqlDb.Messages).ToQueryString();
+    Check(listSql.Contains("WHERE") && listSql.Contains("NOT") && listSql.Contains("IsIgnored"), "list exclusion translates to PostgreSQL");
+    Check(ConversationMessageReader.PositionQuery(sqlDb.Conversations, 1).ToQueryString().Contains("NOT"), "next exclusion translates to PostgreSQL");
+    Check(Equals(sqlDb.Model.FindEntityType(typeof(Conversation))!.FindProperty(nameof(Conversation.IsIgnored))!.GetDefaultValue(), false), "database default is false");
+    var invalid = await ConversationIgnore.Handle(0, sqlDb, CancellationToken.None);
+    Check(invalid is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 404 }, "invalid ignore ID returns 404 without database access");
+}
+
 var connection = Environment.GetEnvironmentVariable("REDFOX_TEST_POSTGRES");
 if (string.IsNullOrWhiteSpace(connection)) Console.WriteLine("SKIP PostgreSQL assignment checks: set REDFOX_TEST_POSTGRES to a designated test database.");
 else
@@ -181,6 +210,37 @@ else
                 && (await db.Conversations.FindAsync(lastId))!.EndedAt == time.AddMinutes(110), "bounds expanded");
             Check((await db.Messages.FindAsync(1))!.ConversationId == firstId && (await db.Messages.FindAsync(3))!.ConversationId == lastId,
                 "existing assignments preserved");
+        }
+        await using (var db = Context())
+        {
+            var beforeMessages = await db.Messages.CountAsync();
+            var beforeConversations = await db.Conversations.CountAsync();
+            var original = await db.Conversations.AsNoTracking().SingleAsync(c => c.Id == firstId);
+            for (var i = 0; i < 2; i++)
+            {
+                var ignored = await ConversationIgnore.Handle(lastId, db, CancellationToken.None);
+                Check(ignored is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 204 }, "database repeated ignore is idempotent");
+            }
+            Check((await ConversationReader.Query(db.Conversations, db.Messages).ToListAsync()).Select(c => c.Id).SequenceEqual(new[] { firstId }), "database ignored conversation absent from list");
+            Check((await ConversationMessageReader.PositionQuery(db.Conversations, firstId).SingleAsync()).NextConversationId is null, "database next skips ignored conversation");
+            var direct = await ConversationMessageReader.Handle(lastId, db, CancellationToken.None);
+            Check(direct is Microsoft.AspNetCore.Http.IValueHttpResult { Value: ConversationMessagesResponse ignoredDetail }
+                && ignoredDetail.IsIgnored && ignoredDetail.Messages.Count > 0, "database ignored conversation still exposes messages on direct request");
+            var missingIgnore = await ConversationIgnore.Handle(int.MaxValue, db, CancellationToken.None);
+            Check(missingIgnore is Microsoft.AspNetCore.Http.IStatusCodeHttpResult { StatusCode: 404 }, "database missing ignore target returns 404");
+            await ConversationIgnore.Handle(firstId, db, CancellationToken.None);
+            Check(!await ConversationReader.Query(db.Conversations, db.Messages).AnyAsync(), "database all ignored returns empty list");
+            Check(await db.Messages.CountAsync() == beforeMessages && await db.Conversations.CountAsync() == beforeConversations,
+                "ignore preserves messages and conversation records");
+            var unchanged = await db.Conversations.AsNoTracking().SingleAsync(c => c.Id == firstId);
+            Check(unchanged.StartedAt == original.StartedAt && unchanged.EndedAt == original.EndedAt, "ignore preserves boundaries");
+            db.Messages.Add(Row(8, -30));
+            await db.SaveChangesAsync();
+        }
+        await using (var db = Context())
+        {
+            Check(await new ConversationAssigner(db).AssignAsync() == new AssignmentResult(1, 0, 0), "grouping still appends messages to ignored conversations");
+            Check((await db.Conversations.AsNoTracking().SingleAsync(c => c.Id == firstId)).IsIgnored, "appending does not un-ignore conversation");
         }
         await using (var locked = new NpgsqlConnection(cs))
         {
